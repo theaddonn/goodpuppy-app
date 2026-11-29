@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -216,6 +217,12 @@ fun Input(
     val c = colors
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
+    val focus = LocalFocusManager.current
+    // iOS has no back button to put the keyboard away, so the return key has to do it.
+    val done = {
+        focus.clearFocus()
+        onImeAction()
+    }
     BasicTextField(
         value = value,
         onValueChange = { onValueChange(it.take(maxLength)) },
@@ -231,9 +238,13 @@ fun Input(
             keyboardType = if (password) KeyboardType.Password else keyboard,
             capitalization = capitalization,
             autoCorrectEnabled = keyboard == KeyboardType.Text && !password,
-            imeAction = imeAction,
+            imeAction = if (imeAction == androidx.compose.ui.text.input.ImeAction.Default) {
+                androidx.compose.ui.text.input.ImeAction.Done
+            } else {
+                imeAction
+            },
         ),
-        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onGo = { onImeAction() }),
+        keyboardActions = KeyboardActions(onDone = { done() }, onGo = { done() }),
         decorationBox = { field ->
             Box(
                 Modifier

@@ -97,8 +97,12 @@ class SettingsRenderTest {
         runBlocking { graph.api.login("owner@test.local", "password123") }
         val vm = AppViewModel(graph, SavedStateHandle())
         vm.reset(Route.Main("settings"))
-        val scene = ImageComposeScene(440, 1900, Density(1f)) {
-            CompositionLocalProvider(LocalLifecycleOwner provides Owner()) { Root(vm) }
+        // Composed where the frames are drawn: the lifecycle takes observers from one thread only.
+        lateinit var scene: ImageComposeScene
+        EventQueue.invokeAndWait {
+            scene = ImageComposeScene(440, 1900, Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides Owner()) { Root(vm) }
+            }
         }
         try {
             scene.frames(90)

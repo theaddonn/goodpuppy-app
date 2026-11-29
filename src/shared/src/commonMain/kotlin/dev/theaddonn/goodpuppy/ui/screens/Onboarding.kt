@@ -1,5 +1,12 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +58,7 @@ import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
 import dev.theaddonn.goodpuppy.ui.Chip
 import dev.theaddonn.goodpuppy.ui.Choice
+import dev.theaddonn.goodpuppy.ui.Direction
 import dev.theaddonn.goodpuppy.ui.Dots
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Err
@@ -59,14 +68,20 @@ import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
+import dev.theaddonn.goodpuppy.ui.LocalMotion
 import dev.theaddonn.goodpuppy.ui.Onboarding
 import dev.theaddonn.goodpuppy.ui.P
+import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Paw
+import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.amount
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.pageTransition
+import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -80,7 +95,10 @@ fun cleanCode(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in 
 @Composable
 private fun Hero(size: Dp, top: Dp, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(top = top), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size).clip(CircleShape).background(colors.pk), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.popIn(0.6f, bounce = true).size(size).clip(CircleShape).background(colors.pk),
+            contentAlignment = Alignment.Center,
+        ) {
             content()
         }
     }
@@ -100,11 +118,11 @@ fun SplashScreen(env: Env) {
     var offline by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(attempt) {
+    PageEffect(attempt) {
         offline = false
         val vm = env.vm
-        if (!env.graph.prefs.settings.value.langChosen) return@LaunchedEffect vm.replace(Route.Lang(null))
-        if (env.graph.prefs.session.value == null) return@LaunchedEffect vm.replace(Route.Welcome)
+        if (!env.graph.prefs.settings.value.langChosen) return@PageEffect vm.replace(Route.Lang(null))
+        if (env.graph.prefs.session.value == null) return@PageEffect vm.replace(Route.Welcome)
         try {
             env.graph.engine.refreshTokenIfOld()
             val state = env.graph.engine.sync().state
@@ -125,11 +143,26 @@ fun SplashScreen(env: Env) {
         }
     }
 
+    // The paw breathes while there is something to wait for.
+    val breath = if (!offline && LocalMotion.current) {
+        rememberInfiniteTransition().animateFloat(
+            initialValue = 1f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        )
+    } else {
+        null
+    }
+
     Screen(centered = true) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Paw(
                 64.dp,
                 colors.tx.takeIf { colors.dark } ?: androidx.compose.ui.graphics.Color(0xFF3B2A2A),
+                Modifier.graphicsLayer {
+                    scaleX = breath?.value ?: 1f
+                    scaleY = scaleX
+                },
             )
         }
         if (offline) {
@@ -243,15 +276,12 @@ fun ProfileScreen(env: Env) {
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AVATARS.forEach { key ->
                     val chosen = draft.avatar == key
+                    val ring = amount(chosen)
                     Box(
                         Modifier
-                            .border(
-                                4.dp,
-                                if (chosen) colors.ac else androidx.compose.ui.graphics.Color.Transparent,
-                                CircleShape,
-                            )
+                            .tap(feedback = PressFeedback.Icon) { env.vm.draft = env.vm.draft.copy(avatar = key) }
+                            .border(4.dp, colors.ac.copy(alpha = ring), CircleShape)
                             .padding(4.dp)
-                            .tap { env.vm.draft = env.vm.draft.copy(avatar = key) }
                             .semantics {
                                 contentDescription = key
                                 selected = chosen
@@ -287,7 +317,7 @@ fun AccountScreen(env: Env) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) { if (env.vm.draft.name.isBlank()) env.vm.replace(Route.Profile) }
+    PageEffect(Unit) { if (env.vm.draft.name.isBlank()) env.vm.replace(Route.Profile) }
 
     fun submit() {
         if (busy) return
@@ -452,18 +482,18 @@ fun JoinScreen(env: Env, initialCode: String) {
         }
     }
 
-    LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         if (signedIn) {
             val state = try {
                 env.graph.engine.sync().state
             } catch (e: dev.theaddonn.goodpuppy.data.ApiException) {
-                return@LaunchedEffect vm.reset(Route.Splash)
+                return@PageEffect vm.reset(Route.Splash)
             }
-            if (code.isEmpty() || state.members.size > 1) return@LaunchedEffect vm.reset(Route.Splash)
-            if (state.pair?.inviteCode == code) return@LaunchedEffect vm.reset(Route.Invite())
+            if (code.isEmpty() || state.members.size > 1) return@PageEffect vm.reset(Route.Splash)
+            if (state.pair?.inviteCode == code) return@PageEffect vm.reset(Route.Invite())
             replacesPending = state.members.size == 1
         } else if (!env.graph.prefs.settings.value.langChosen) {
-            return@LaunchedEffect vm.replace(Route.Lang(Route.Join(code)))
+            return@PageEffect vm.replace(Route.Lang(Route.Join(code)))
         }
         if (code.isNotEmpty()) lookUp()
     }
@@ -493,54 +523,70 @@ fun JoinScreen(env: Env, initialCode: String) {
         }
     }
 
-    val found = invite
-    if (found == null) {
-        Screen(
-            bottom = {
-                Btn(t["look_up"], ::lookUp, Modifier.fillMaxWidth(), enabled = !busy && code.trim().length >= 6)
-                Link(t["back"], ::leave, Modifier.fillMaxWidth())
-            },
-        ) {
-            H1(t["code_title"])
-            Field(t["code_ph"]) {
-                Input(
-                    code,
-                    { code = it.uppercase() },
-                    maxLength = 12,
-                    capitalization = KeyboardCapitalization.Characters,
-                    imeAction = ImeAction.Done,
-                    onImeAction = { if (code.trim().length >= 6) lookUp() },
-                    label = t["code_ph"],
-                )
+    // Finding the invitation leads on to it, like a change of page.
+    val moving = LocalMotion.current
+    val shift = with(LocalDensity.current) { 36.dp.roundToPx() }
+    AnimatedContent(
+        targetState = invite,
+        transitionSpec = {
+            val way = if (targetState != null) Direction.FORWARD else Direction.BACK
+            pageTransition(way, shift, moving)
+        },
+        contentKey = { it != null },
+    ) { found ->
+        if (found == null) {
+            Screen(
+                bottom = {
+                    Btn(t["look_up"], ::lookUp, Modifier.fillMaxWidth(), enabled = !busy && code.trim().length >= 6)
+                    Link(t["back"], ::leave, Modifier.fillMaxWidth())
+                },
+            ) {
+                H1(t["code_title"])
+                Field(t["code_ph"]) {
+                    Input(
+                        code,
+                        { code = it.uppercase() },
+                        maxLength = 12,
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Done,
+                        onImeAction = { if (code.trim().length >= 6) lookUp() },
+                        label = t["code_ph"],
+                    )
+                }
+                if (error.isNotEmpty()) Err(error)
             }
-            if (error.isNotEmpty()) Err(error)
-        }
-    } else {
-        val labels =
-            Strings(
-                env.settings.lang,
-                Pair("", ownerLabel = found.labels?.owner.orEmpty(), puppyLabel = found.labels?.puppy.orEmpty()),
-            )
-        Screen(
-            bottom = {
-                Btn(t[if (signedIn) "accept_short" else "accept"], ::accept, Modifier.fillMaxWidth(), enabled = !busy)
-                Btn(t["dont_know"], ::leave, Modifier.fillMaxWidth(), ghost = true)
-            },
-        ) {
-            Hero(96.dp, 24.dp) { Avatar(found.inviter.avatarKey, 96.dp) }
-            H1(t("join_title", "name" to found.inviter.name), center = true)
-            GpCard(stretch = true, gap = 0.dp) {
-                listOf(
-                    found.inviter.name to labels.role(found.inviter.role),
-                    t["join_you"] to labels.role(found.freeRole),
-                ).forEachIndexed { index, (name, role) ->
-                    Li(divider = index == 0) {
-                        Txt(name, font(15, 700, colors.tx).copy(textAlign = TextAlign.Start), Modifier.weight(1f))
-                        Chip { Txt(role, it) }
+        } else {
+            val labels =
+                Strings(
+                    env.settings.lang,
+                    Pair("", ownerLabel = found.labels?.owner.orEmpty(), puppyLabel = found.labels?.puppy.orEmpty()),
+                )
+            Screen(
+                bottom = {
+                    Btn(
+                        t[if (signedIn) "accept_short" else "accept"],
+                        ::accept,
+                        Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                    )
+                    Btn(t["dont_know"], ::leave, Modifier.fillMaxWidth(), ghost = true)
+                },
+            ) {
+                Hero(96.dp, 24.dp) { Avatar(found.inviter.avatarKey, 96.dp) }
+                H1(t("join_title", "name" to found.inviter.name), center = true)
+                GpCard(stretch = true, gap = 0.dp) {
+                    listOf(
+                        found.inviter.name to labels.role(found.inviter.role),
+                        t["join_you"] to labels.role(found.freeRole),
+                    ).forEachIndexed { index, (name, role) ->
+                        Li(divider = index == 0) {
+                            Txt(name, font(15, 700, colors.tx).copy(textAlign = TextAlign.Start), Modifier.weight(1f))
+                            Chip { Txt(role, it) }
+                        }
                     }
                 }
+                if (replacesPending) P(t["join_replaces"], center = true, small = true)
             }
-            if (replacesPending) P(t["join_replaces"], center = true, small = true)
         }
     }
 }

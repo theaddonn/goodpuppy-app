@@ -39,15 +39,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
+import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.notify.concerns
+import dev.theaddonn.goodpuppy.ui.AnimatedItems
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Banner
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Cd
 import dev.theaddonn.goodpuppy.ui.Chip
 import dev.theaddonn.goodpuppy.ui.Choice
+import dev.theaddonn.goodpuppy.ui.CollapseValue
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
 import dev.theaddonn.goodpuppy.ui.H1
@@ -56,6 +59,7 @@ import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.Pp
+import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Section
 import dev.theaddonn.goodpuppy.ui.Select
@@ -63,6 +67,7 @@ import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
+import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.tap
 import kotlinx.serialization.json.buildJsonObject
@@ -115,6 +120,8 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     var amount by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // Emptied when next opened, not when saved: the sheet is still showing them as it slides away.
+    var saved by rememberSaveable { mutableStateOf(false) }
 
     fun save() {
         val n = wholeAmount(amount)
@@ -145,14 +152,11 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             }
             vm.showToast(vm.strings["saved"])
             sheetOpen = false
-            amount = ""
-            reason = ""
-            busy = false
+            saved = true
         }
     }
 
-    Screen(tabs = true, onRefresh = env::refresh) {
-        banner()
+    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -162,42 +166,53 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Avatar(env.user?.avatarKey, 48.dp)
         }
 
-        if (owner) {
-            Section(t["puppies_balances"])
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                puppies.forEach { puppy ->
-                    Cd {
-                        Row(
-                            Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Avatar(puppy.avatarKey, 48.dp)
-                            Column {
-                                Txt(puppy.name, font(16, 700, colors.tx))
-                                Pp(puppy.balance, font(13, 600, colors.sub), t.currency)
+        // What comes and goes below the balances brings its own space with it.
+        Column {
+            if (owner) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Section(t["puppies_balances"])
+                    AnimatedItems(puppies, { it.id }, gap = 12.dp) { puppy ->
+                        Cd {
+                            Row(
+                                Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Avatar(puppy.avatarKey, 48.dp)
+                                Column {
+                                    Txt(puppy.name, font(16, 700, colors.tx))
+                                    Pp(counted(puppy.balance), font(13, 600, colors.sub), t.currency)
+                                }
                             }
+                            Btn("±", {
+                                target = puppy.id
+                                if (saved) {
+                                    amount = ""
+                                    reason = ""
+                                    saved = false
+                                    busy = false
+                                }
+                                sheetOpen = true
+                            }, sm = true, enabled = data.isActive, description = t["add_points"])
                         }
-                        Btn("±", {
-                            target = puppy.id
-                            sheetOpen = true
-                        }, sm = true, enabled = data.isActive, description = t["add_points"])
                     }
                 }
+                CollapseValue(state.pending.takeIf { it > 0 }) {
+                    Box(Modifier.padding(top = 16.dp)) { Banner(pendingText(env, it)) }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().background(colors.balbg, RoundedCornerShape(28.dp)).padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    P(t["your_points"], color = colors.baltx)
+                    Txt(counted(state.balance).toString(), font(48, 800, colors.baltx, 1f))
+                    CollapseValue(state.pending.takeIf { it > 0 }) { P(pendingText(env, it), color = colors.baltx) }
+                }
             }
-            if (state.pending > 0) Banner(pendingText(env, state.pending))
-        } else {
-            Column(
-                Modifier.fillMaxWidth().background(colors.balbg, RoundedCornerShape(28.dp)).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                P(t["your_points"], color = colors.baltx)
-                Txt(state.balance.toString(), font(48, 800, colors.baltx, 1f))
-                if (state.pending > 0) P(pendingText(env, state.pending), color = colors.baltx)
-            }
-        }
 
-        PendingRequests(env, data)
+            CollapseValue(data.requests.ifEmpty { null }) { PendingRequests(env, data, it) }
+        }
 
         Row(
             Modifier.fillMaxWidth(),
@@ -230,8 +245,8 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                             .width(148.dp)
                             .fillMaxHeight()
                             .heightIn(min = 104.dp)
+                            .tap(feedback = PressFeedback.Card) { vm.selectTab("shop") }
                             .background(colors.card, RoundedCornerShape(20.dp))
-                            .tap { vm.selectTab("shop") }
                             .padding(14.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -322,8 +337,7 @@ private fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] els
 
 /** Redemptions waiting for an owner; the requester may withdraw theirs. */
 @Composable
-private fun PendingRequests(env: Env, data: ServerData) {
-    if (data.requests.isEmpty()) return
+private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemption>) {
     val t = env.t
     val vm = env.vm
 
@@ -342,9 +356,9 @@ private fun PendingRequests(env: Env, data: ServerData) {
         vm.showToast(vm.strings[done.getValue(action)])
     }
 
-    Section(t["pending_title"])
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        data.requests.forEach { request ->
+    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Section(t["pending_title"])
+        AnimatedItems(requests, { it.id }, gap = 12.dp) { request ->
             val requester = data.state.members.firstOrNull { it.id == request.requestedBy }?.name ?: "—"
             Cd {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -372,24 +386,22 @@ private fun PendingRequests(env: Env, data: ServerData) {
 fun LedgerLines(env: Env, data: ServerData, entries: List<dev.theaddonn.goodpuppy.data.LedgerEntry>) {
     val t = env.t
     val several = data.state.members.count { it.role == ROLE_PUPPY } > 1
-    Column {
-        entries.forEach { entry ->
-            Li {
-                val who = if (several) {
-                    " · " + (
-                        data.state.members.firstOrNull {
-                            it.id == entry.puppy
-                        }?.name ?: "—"
-                        )
-                } else {
-                    ""
-                }
-                TitleSmall(entryTitle(entry, t), dayLabel(entry.created, t) + who, Modifier.weight(1f), size = 15)
-                Txt(
-                    (if (entry.amount > 0) "+" else "−") + abs(entry.amount),
-                    font(15, 700, if (entry.amount > 0) colors.up else colors.dn),
-                )
+    AnimatedItems(entries, { it.id }) { entry ->
+        Li {
+            val who = if (several) {
+                " · " + (
+                    data.state.members.firstOrNull {
+                        it.id == entry.puppy
+                    }?.name ?: "—"
+                    )
+            } else {
+                ""
             }
+            TitleSmall(entryTitle(entry, t), dayLabel(entry.created, t) + who, Modifier.weight(1f), size = 15)
+            Txt(
+                (if (entry.amount > 0) "+" else "−") + abs(entry.amount),
+                font(15, 700, if (entry.amount > 0) colors.up else colors.dn),
+            )
         }
     }
 }

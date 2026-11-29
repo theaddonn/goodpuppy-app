@@ -106,9 +106,12 @@ In `commonMain`:
 |---|---|
 | `data/` | API client (Ktor), models, session storage, realtime stream |
 | `notify/` | One sync path for the whole app, the diff that decides what is news, what each notification says |
-| `ui/` | Theme (the site's CSS variables), components (its CSS classes) and screens (its routes) |
+| `ui/` | Theme (the site's CSS variables), components (its CSS classes), screens (its routes) and how they move (`Motion.kt`) |
 | `i18n/` | The site's strings in Spanish and English, the app's own, and its translations of both |
 | `platform/` | The interface each system implements |
+
+A page stays composed while it animates away. In a screen, load and navigate from `PageEffect`, not
+`LaunchedEffect`, so that a page which is leaving can't send anyone elsewhere.
 
 ## Commits
 

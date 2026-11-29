@@ -1,5 +1,11 @@
 package dev.theaddonn.goodpuppy.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +53,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.layout
@@ -85,16 +96,23 @@ import androidx.compose.ui.window.PopupProperties
 private fun Modifier.hand(enabled: Boolean = true): Modifier =
     if (enabled && LocalDesktop.current) pointerHoverIcon(PointerIcon.Hand) else this
 
-/** Like a web button: no ripple, no highlight. */
+/**
+ * Like a web button: no ripple, no highlight. It answers a finger with [feedback] instead, which has to
+ * come before whatever draws the button.
+ */
 @Composable
-fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
-    hand(enabled).clickable(
-        interactionSource = remember { MutableInteractionSource() },
-        indication = null,
-        enabled = enabled,
-        role = role,
-        onClick = onClick,
-    )
+fun Modifier.tap(
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    feedback: PressFeedback? = PressFeedback.Button,
+    onClick: () -> Unit,
+): Modifier = hand(enabled).clickable(
+    interactionSource = remember { MutableInteractionSource() },
+    indication = feedback.takeIf { LocalMotion.current },
+    enabled = enabled,
+    role = role,
+    onClick = onClick,
+)
 
 @Composable
 fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
@@ -144,7 +162,7 @@ fun Section(text: String, modifier: Modifier = Modifier) =
     Txt(text, font(17, 800, colors.tx), modifier.padding(top = 4.dp).semantics { heading() })
 
 @Composable
-fun Err(text: String) = Txt(text, font(14, 700, colors.dn))
+fun Err(text: String) = Txt(text, font(14, 700, colors.dn), Modifier.popIn(0.96f))
 
 @Composable
 fun Btn(
@@ -159,24 +177,23 @@ fun Btn(
 ) {
     val c = colors
     val shape = RoundedCornerShape(28.dp)
-    val fg = when {
-        !enabled -> c.sub
-        ghost -> c.ghost
-        else -> Color.White
-    }
-    val skin = when {
-        !enabled && ghost -> Modifier.background(c.dis, shape).border(2.dp, c.dis, shape)
-        !enabled -> Modifier.background(c.dis, shape)
-        ghost -> Modifier.border(2.dp, c.ghost, shape)
-        else -> Modifier.background(c.ac, shape)
+    // A button that can't be pressed (yet, or any more) fades to grey.
+    val on = amount(enabled)
+    val fg = lerp(c.sub, if (ghost) c.ghost else Color.White, on)
+    val skin = if (ghost) {
+        Modifier
+            .background(c.dis.copy(alpha = 1f - on), shape)
+            .border(2.dp, lerp(c.dis, c.ghost, on), shape)
+    } else {
+        Modifier.background(lerp(c.dis, c.ac, on), shape)
     }
     val style = font(if (sm) 15 else 17, 800, fg, 1f)
     Row(
         modifier
             .heightIn(min = if (sm) 44.dp else 56.dp)
+            .tap(enabled, onClick = onClick)
             .clip(shape)
             .then(skin)
-            .tap(enabled, onClick = onClick)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = if (sm) 18.dp else 24.dp),
         horizontalArrangement = Arrangement.Center,
@@ -205,13 +222,15 @@ fun Field(label: String, modifier: Modifier = Modifier, content: @Composable Col
 }
 
 /** `:focus-visible`, a 3px ring two pixels outside the element. */
-private fun Modifier.focusRing(visible: Boolean, color: Color, radius: Dp): Modifier = drawWithContent {
+private fun Modifier.focusRing(shown: Float, color: Color, radius: Dp): Modifier = drawWithContent {
     drawContent()
-    if (visible) {
+    if (shown > 0f) {
         val width = 3.dp.toPx()
-        val grow = 2.dp.toPx() + width / 2
+        // Closes in on the field as it appears.
+        val grow = 2.dp.toPx() + width / 2 + 4.dp.toPx() * (1f - shown)
         drawRoundRect(
             color = color,
+            alpha = shown,
             topLeft = Offset(-grow, -grow),
             size = Size(size.width + grow * 2, size.height + grow * 2),
             cornerRadius = CornerRadius(radius.toPx() + grow),
@@ -236,6 +255,7 @@ fun Input(
 ) {
     val c = colors
     var focused by remember { mutableStateOf(false) }
+    val ring = amount(focused, 150)
     val shape = RoundedCornerShape(16.dp)
     val focus = LocalFocusManager.current
     // iOS has no back button to put the keyboard away, so the return key has to do it.
@@ -269,7 +289,7 @@ fun Input(
             Box(
                 Modifier
                     .height(52.dp)
-                    .focusRing(focused, c.ghost, 16.dp)
+                    .focusRing(ring, c.ghost, 16.dp)
                     .background(c.card, shape)
                     .border(2.dp, c.bd, shape)
                     .padding(horizontal = 18.dp),
@@ -283,7 +303,7 @@ fun Input(
 }
 
 /** Puts a list right under its field, or right over it when it only fits there. */
-private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
+private class BesideAnchor(private val gap: Int, private val placed: (above: Boolean) -> Unit) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -292,6 +312,7 @@ private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
     ): IntOffset {
         val below = anchorBounds.bottom + gap
         val fits = below + popupContentSize.height <= windowSize.height
+        placed(!fits)
         val y = if (fits) below else (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
         return IntOffset(anchorBounds.left, y)
     }
@@ -307,14 +328,16 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
     var open by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     val shape = RoundedCornerShape(16.dp)
+    val opened = amount(open)
+    var above by remember { mutableStateOf(false) }
     Box(Modifier.onSizeChanged { width = it.width }) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .tap(role = Role.DropdownList, feedback = PressFeedback.Card) { open = true }
                 .background(c.card, shape)
-                .border(2.dp, if (open) c.ac else c.bd, shape)
-                .tap(role = Role.DropdownList) { open = true }
+                .border(2.dp, lerp(c.bd, c.ac, opened), shape)
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -325,7 +348,7 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                 font(16, 600, c.tx),
                 Modifier.weight(1f),
             )
-            Canvas(Modifier.size(10.dp, 6.dp)) {
+            Canvas(Modifier.size(10.dp, 6.dp).graphicsLayer { rotationZ = 180f * opened }) {
                 val path = Path().apply {
                     moveTo(0f, 0f)
                     lineTo(size.width / 2, size.height)
@@ -335,14 +358,24 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
             }
         }
         if (open) {
-            val position = remember(density) { BesideAnchor(with(density) { 6.dp.roundToPx() }) }
+            val position = remember(density) { BesideAnchor(with(density) { 6.dp.roundToPx() }) { above = it } }
             Popup(position, onDismissRequest = { open = false }, PopupProperties(focusable = true)) {
                 // Opens with the current choice in view, two rows from the top.
-                val above = options.indexOfFirst { it.first == selected } - 2
-                val scroll = rememberScrollState(with(density) { (OPTION_HEIGHT * above.coerceAtLeast(0)).roundToPx() })
+                val before = options.indexOfFirst { it.first == selected } - 2
+                val scroll =
+                    rememberScrollState(with(density) { (OPTION_HEIGHT * before.coerceAtLeast(0)).roundToPx() })
+                // The list unrolls from the edge that touches its field.
+                val moving = LocalMotion.current
+                val unroll = remember { Animatable(if (moving) 0f else 1f) }
+                LaunchedEffect(Unit) { unroll.animateTo(1f, tween(180, easing = Arrive)) }
                 Column(
                     Modifier
                         .width(with(density) { width.toDp() })
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, if (above) 1f else 0f)
+                            scaleY = 0.85f + 0.15f * unroll.value
+                            alpha = unroll.value
+                        }
                         // Ends halfway through a name, to show that there are more.
                         .heightIn(max = 272.dp)
                         .background(c.card, shape)
@@ -358,11 +391,11 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                             Modifier
                                 .fillMaxWidth()
                                 .height(OPTION_HEIGHT)
-                                .background(if (on) c.chip else c.card, RoundedCornerShape(12.dp))
-                                .tap {
+                                .tap(feedback = PressFeedback.Card) {
                                     onSelect(id)
                                     open = false
                                 }
+                                .background(if (on) c.chip else c.card, RoundedCornerShape(12.dp))
                                 .semantics { this.selected = on }
                                 .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.CenterStart,
@@ -389,19 +422,20 @@ fun Choice(
 ) {
     val c = colors
     val shape = RoundedCornerShape(20.dp)
+    val chosen = amount(on)
     Box(
         modifier
-            .background(if (on) c.chip else c.card, shape)
-            .border(2.dp, if (on) c.ac else c.bd, shape)
-            .clip(shape)
             .hand()
             .selectable(
                 selected = on,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = PressFeedback.Card.takeIf { LocalMotion.current },
                 role = Role.RadioButton,
                 onClick = onClick,
             )
+            .background(lerp(c.card, c.chip, chosen), shape)
+            .border(2.dp, lerp(c.bd, c.ac, chosen), shape)
+            .clip(shape)
             .padding(padding + 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -532,8 +566,23 @@ fun Pp(n: Int, style: TextStyle, currency: String, prefix: String = "") {
 @Composable
 fun Dots(n: Int, on: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The step just reached fills up from the left.
+        val moving = LocalMotion.current
+        val newest = remember(on) { Animatable(if (moving) 0f else 1f) }
+        LaunchedEffect(on) { newest.animateTo(1f, tween(300, delayMillis = 120)) }
+        val done = colors.ac
+        val left = colors.bd
         repeat(n) {
-            Box(Modifier.size(24.dp, 6.dp).background(if (it < on) colors.ac else colors.bd, RoundedCornerShape(3.dp)))
+            Canvas(Modifier.size(24.dp, 6.dp)) {
+                val round = CornerRadius(3.dp.toPx())
+                drawRoundRect(left, cornerRadius = round)
+                val full = when {
+                    it < on - 1 -> 1f
+                    it == on - 1 -> newest.value
+                    else -> 0f
+                }
+                if (full > 0f) drawRoundRect(done, size = Size(size.width * full, size.height), cornerRadius = round)
+            }
         }
     }
 }
@@ -542,8 +591,15 @@ fun Dots(n: Int, on: Int) {
 @Composable
 fun EmptySlot() {
     val accent = colors.ac
+    // Turns slowly, to show that something is still being waited for.
+    val turn = if (LocalMotion.current) {
+        rememberInfiniteTransition()
+            .animateFloat(0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing)))
+    } else {
+        null
+    }
     Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(88.dp)) {
+        Canvas(Modifier.size(88.dp).graphicsLayer { rotationZ = turn?.value ?: 0f }) {
             val w = 3.dp.toPx()
             drawCircle(
                 accent,
@@ -570,30 +626,29 @@ fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val shape = RoundedCornerShape(4.dp)
+        val tick = amount(checked, 220)
+        // The box fills first, then the tick is drawn into it.
+        val fill = (tick * 2f).coerceAtMost(1f)
         Box(
             Modifier
                 .size(22.dp)
-                .background(
-                    if (checked) {
-                        c.ac
-                    } else if (c.dark) {
-                        Color(0xFF3B3B3B)
-                    } else {
-                        Color.White
-                    },
-                    shape,
-                )
-                .border(1.dp, if (checked) c.ac else Color(0xFF767676), shape),
+                .background(lerp(c.box, c.ac, fill), shape)
+                .border(1.dp, lerp(Color(0xFF767676), c.ac, fill), shape),
         ) {
-            if (checked) {
-                Canvas(Modifier.size(22.dp)) {
-                    val path = Path().apply {
-                        moveTo(size.width * .22f, size.height * .52f)
-                        lineTo(size.width * .42f, size.height * .71f)
-                        lineTo(size.width * .78f, size.height * .30f)
-                    }
-                    drawPath(path, Color.White, style = Stroke(3.dp.toPx()))
+            Canvas(Modifier.size(22.dp)) {
+                val drawn = ((tick - 0.3f) / 0.7f).coerceIn(0f, 1f)
+                if (drawn == 0f) return@Canvas
+                val path = Path().apply {
+                    moveTo(size.width * .22f, size.height * .52f)
+                    lineTo(size.width * .42f, size.height * .71f)
+                    lineTo(size.width * .78f, size.height * .30f)
                 }
+                val part = Path()
+                PathMeasure().run {
+                    setPath(path, false)
+                    getSegment(0f, length * drawn, part, true)
+                }
+                drawPath(part, Color.White, style = Stroke(3.dp.toPx()))
             }
         }
         Box(Modifier.weight(1f)) { label() }

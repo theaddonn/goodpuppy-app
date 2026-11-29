@@ -4,14 +4,18 @@ package dev.theaddonn.goodpuppy.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +76,15 @@ actual fun SystemBars(dark: Boolean, followsSystem: Boolean) {
 }
 
 @Composable
-actual fun rememberAnimationsEnabled(): Boolean = remember { !UIAccessibilityIsReduceMotionEnabled() }
+actual fun rememberAnimationsEnabled(): Boolean {
+    var enabled by remember { mutableStateOf(!UIAccessibilityIsReduceMotionEnabled()) }
+    // The user may have just come back from the system settings.
+    LifecycleResumeEffect(Unit) {
+        enabled = !UIAccessibilityIsReduceMotionEnabled()
+        onPauseOrDispose {}
+    }
+    return enabled
+}
 
 @Composable
 actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): () -> Unit {

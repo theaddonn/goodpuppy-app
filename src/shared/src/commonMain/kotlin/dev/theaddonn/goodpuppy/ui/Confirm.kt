@@ -22,6 +22,7 @@ fun Confirm(env: Env, message: String, onDismiss: () -> Unit, onConfirm: () -> U
             Modifier
                 .widthIn(max = 400.dp)
                 .fillMaxWidth()
+                .popIn(0.92f)
                 .background(colors.bg, RoundedCornerShape(24.dp))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),

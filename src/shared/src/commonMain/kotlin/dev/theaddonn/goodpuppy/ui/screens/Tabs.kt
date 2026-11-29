@@ -21,6 +21,7 @@ import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.data.Reward
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.notify.Event
+import dev.theaddonn.goodpuppy.ui.AnimatedItems
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Cd
@@ -39,6 +40,8 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.counted
+import dev.theaddonn.goodpuppy.ui.latest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -53,8 +56,7 @@ private fun PageHeading(title: String, sub: String) {
 @Composable
 fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val t = env.t
-    Screen(tabs = true, onRefresh = env::refresh) {
-        banner()
+    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
         PageHeading(t["ledger_title"], t["ledger_sub"])
         if (data.ledger.isEmpty()) P(t["no_moves"]) else LedgerLines(env, data, data.ledger)
     }
@@ -129,46 +131,43 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true, onRefresh = env::refresh) {
-        banner()
+    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             H1(t["shop_title"])
-            if (!owner) Chip { Pp(balance, it, t.currency) }
+            if (!owner) Chip { Pp(counted(balance), it, t.currency) }
         }
         if (owner) Btn(t["new_reward"], { edit(null) }, Modifier.fillMaxWidth())
         if (rewards.isEmpty()) {
             P(t["no_rewards"])
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                rewards.forEach { reward ->
-                    Cd {
-                        val note = reward.description + if (reward.active) "" else " · " + t["inactive"]
-                        TitleSmall(reward.title, note, Modifier.weight(1f).padding(end = 12.dp))
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip { Pp(reward.cost, it, t.currency) }
-                            if (owner) {
-                                Btn(t["edit_reward"], { edit(reward) }, ghost = true, sm = true)
-                            } else {
-                                val short = reward.cost - balance
-                                Btn(
-                                    t["canjear"],
-                                    { redeem(reward) },
-                                    sm = true,
-                                    enabled = data.isActive && short <= 0,
-                                    content = if (short <= 0) {
-                                        null
-                                    } else {
-                                        { style ->
-                                            Txt(t["missing"] + " ", style)
-                                            Pp(short, style, t.currency)
-                                        }
-                                    },
-                                )
-                            }
+            AnimatedItems(rewards, { it.id }, gap = 12.dp) { reward ->
+                Cd {
+                    val note = reward.description + if (reward.active) "" else " · " + t["inactive"]
+                    TitleSmall(reward.title, note, Modifier.weight(1f).padding(end = 12.dp))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip { Pp(reward.cost, it, t.currency) }
+                        if (owner) {
+                            Btn(t["edit_reward"], { edit(reward) }, ghost = true, sm = true)
+                        } else {
+                            val short = reward.cost - balance
+                            Btn(
+                                t["canjear"],
+                                { redeem(reward) },
+                                sm = true,
+                                enabled = data.isActive && short <= 0,
+                                content = if (short <= 0) {
+                                    null
+                                } else {
+                                    { style ->
+                                        Txt(t["missing"] + " ", style)
+                                        Pp(short, style, t.currency)
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -176,9 +175,10 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    val open = draft
-    Sheet(open != null, t[if (open?.id != null) "edit_reward" else "new_reward"], { draft = null }) {
-        val reward = draft ?: return@Sheet
+    // The sheet still shows the reward while it slides away.
+    val last = latest(draft)
+    Sheet(draft != null, t[if (last?.id != null) "edit_reward" else "new_reward"], { draft = null }) {
+        val reward = draft ?: last ?: return@Sheet
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["reward_title"]) {
                 Input(
@@ -237,26 +237,23 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val owner = data.isOwner
     var promoting by remember { mutableStateOf<Member?>(null) }
 
-    Screen(tabs = true, onRefresh = env::refresh) {
-        banner()
+    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
         PageHeading(t["puppies_title"], t["members_sub"])
         if (!owner) P(t["owners_only"], small = true)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            data.state.members.forEach { member ->
-                Cd {
-                    Row(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(member.avatarKey, 48.dp)
-                        TitleSmall(member.name, t.role(member.role))
-                    }
-                    if (member.role == ROLE_PUPPY) {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip { Pp(member.balance, it, t.currency) }
-                            if (owner) Btn(t["promote"], { promoting = member }, ghost = true, sm = true)
-                        }
+        AnimatedItems(data.state.members, { it.id }, gap = 12.dp) { member ->
+            Cd {
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(member.avatarKey, 48.dp)
+                    TitleSmall(member.name, t.role(member.role))
+                }
+                if (member.role == ROLE_PUPPY) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip { Pp(counted(member.balance), it, t.currency) }
+                        if (owner) Btn(t["promote"], { promoting = member }, ghost = true, sm = true)
                     }
                 }
             }

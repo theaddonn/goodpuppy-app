@@ -74,6 +74,10 @@ class AppViewModel(
     val route: Route get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1 || route.let { it is Route.Main && it.tab != "home" }
 
+    /** How the last change of page should move. */
+    var direction = Direction.FADE
+        private set
+
     var draft by mutableStateOf(Onboarding())
     var toast by mutableStateOf("")
         private set
@@ -106,21 +110,30 @@ class AppViewModel(
     // ---- navigation ----
 
     fun push(next: Route) {
-        if (route != next) stack.add(next)
+        if (route == next) return
+        direction = Direction.FORWARD
+        stack.add(next)
     }
 
     fun replace(next: Route) {
+        direction = Direction.FADE
         stack[stack.lastIndex] = next
     }
 
     /** Forget the history, e.g. after signing in or out. */
     fun reset(next: Route) {
+        direction = Direction.FADE
         stack.clear()
         stack.add(next)
     }
 
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else replace(Route.Main())
+        if (stack.size > 1) {
+            direction = Direction.BACK
+            stack.removeAt(stack.lastIndex)
+        } else {
+            replace(Route.Main())
+        }
     }
 
     /** Tabs don't pile up: back from any of them goes home, then leaves the app. */

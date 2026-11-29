@@ -1,10 +1,11 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import dev.theaddonn.goodpuppy.data.ApiException
 import dev.theaddonn.goodpuppy.data.LedgerEntry
 import dev.theaddonn.goodpuppy.data.ServerData
@@ -19,12 +22,18 @@ import dev.theaddonn.goodpuppy.data.parseServerTime
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.Banner
 import dev.theaddonn.goodpuppy.ui.Btn
+import dev.theaddonn.goodpuppy.ui.Collapse
+import dev.theaddonn.goodpuppy.ui.Direction
 import dev.theaddonn.goodpuppy.ui.Env
+import dev.theaddonn.goodpuppy.ui.LocalMotion
 import dev.theaddonn.goodpuppy.ui.P
+import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Tab
 import dev.theaddonn.goodpuppy.ui.TabBar
+import dev.theaddonn.goodpuppy.ui.inert
+import dev.theaddonn.goodpuppy.ui.pageTransition
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -63,7 +72,8 @@ fun MainScreen(env: Env, tab: String) {
     var attempt by remember { mutableIntStateOf(0) }
     var checked by remember { mutableStateOf(false) }
 
-    LaunchedEffect(attempt) {
+    // Each tab asks for news, as the website's pages do.
+    PageEffect(attempt, tab) {
         failed = false
         try {
             env.graph.engine.sync()
@@ -73,9 +83,9 @@ fun MainScreen(env: Env, tab: String) {
         checked = true
     }
     // Redirects only once the server has answered, never on stale data.
-    LaunchedEffect(checked, data?.state) {
-        val state = data?.state ?: return@LaunchedEffect
-        if (!checked || failed) return@LaunchedEffect
+    PageEffect(checked, data?.state) {
+        val state = data?.state ?: return@PageEffect
+        if (!checked || failed) return@PageEffect
         when {
             state.pair == null -> vm.reset(Route.PairUp)
             state.members.size < 2 -> vm.reset(Route.Invite())
@@ -103,16 +113,31 @@ fun MainScreen(env: Env, tab: String) {
     val current = tab.takeIf { id -> tabs.any { it.id == id } } ?: "home"
 
     val banner: @Composable () -> Unit = {
-        if (pair.status == "paused") Banner(t["paused_banner"])
+        Collapse(pair.status == "paused") { Box(Modifier.padding(bottom = 16.dp)) { Banner(t["paused_banner"]) } }
     }
 
+    val moving = LocalMotion.current
+    val shift = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val order = tabs.map { it.id }
     Box(Modifier.fillMaxSize()) {
-        when (current) {
-            "ledger" -> LedgerTab(env, data, banner)
-            "shop" -> ShopTab(env, data, banner)
-            "puppies" -> PuppiesTab(env, data, banner)
-            "settings" -> SettingsTab(env, data, banner)
-            else -> HomeTab(env, data, banner)
+        AnimatedContent(
+            targetState = current,
+            modifier = Modifier.fillMaxSize(),
+            // Towards the side the new tab is on, and quicker than a change of page.
+            transitionSpec = {
+                val right = order.indexOf(targetState) > order.indexOf(initialState)
+                pageTransition(if (right) Direction.FORWARD else Direction.BACK, shift, moving, millis = 220)
+            },
+        ) { shown ->
+            Box(Modifier.fillMaxSize().inert(shown != current)) {
+                when (shown) {
+                    "ledger" -> LedgerTab(env, data, banner)
+                    "shop" -> ShopTab(env, data, banner)
+                    "puppies" -> PuppiesTab(env, data, banner)
+                    "settings" -> SettingsTab(env, data, banner)
+                    else -> HomeTab(env, data, banner)
+                }
+            }
         }
         TabBar(tabs, current, vm::selectTab, Modifier.align(Alignment.BottomCenter))
     }

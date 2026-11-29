@@ -27,6 +27,8 @@ data class Palette(
     val baltx: Color,
     val dis: Color,
     val ph: Color,
+    /** An unticked checkbox. */
+    val box: Color,
     val dark: Boolean,
 )
 
@@ -35,13 +37,16 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 private fun light(bg: Long, tx: Long, sub: Long, bd: Long, ac: Long, chip: Long, pk: Long, ph: Long) = Palette(
     bg = c(bg), tx = c(tx), sub = c(sub), card = Color.White, bd = c(bd), ac = c(ac), ghost = c(ac),
     chip = c(chip), pk = c(pk), up = c(0x1F7A4D), dn = c(0xB3261E), balbg = c(pk), baltx = c(tx),
-    dis = c(bd), ph = c(ph), dark = false,
+    dis = c(bd), ph = c(ph), box = Color.White, dark = false,
 )
 
 private fun Palette.night(bg: Long, tx: Long, sub: Long, card: Long, bd: Long, ghost: Long, chip: Long, ph: Long) =
     copy(
         bg = c(bg), tx = c(tx), sub = c(sub), card = c(card), bd = c(bd), ghost = c(ghost), chip = c(chip),
-        up = c(0x7FD6A5), dn = c(0xFF9A94), balbg = ac, baltx = Color.White, dis = c(bd), ph = c(ph), dark = true,
+        up = c(
+            0x7FD6A5,
+        ),
+        dn = c(0xFF9A94), balbg = ac, baltx = Color.White, dis = c(bd), ph = c(ph), box = c(0x3B3B3B), dark = true,
     )
 
 /** Swatch order of the settings screen. */

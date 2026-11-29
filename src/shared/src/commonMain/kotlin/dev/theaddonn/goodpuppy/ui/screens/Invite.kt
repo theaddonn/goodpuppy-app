@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,18 +31,22 @@ import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.parseServerTime
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Btn
+import dev.theaddonn.goodpuppy.ui.Direction
 import dev.theaddonn.goodpuppy.ui.Dots
 import dev.theaddonn.goodpuppy.ui.EmptySlot
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.GpCard
 import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Link
+import dev.theaddonn.goodpuppy.ui.LocalMotion
 import dev.theaddonn.goodpuppy.ui.P
+import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.pageTransition
 import qrcode.raw.ErrorCorrectionLevel
 import qrcode.raw.QRCodeProcessor
 import kotlin.math.ceil
@@ -99,7 +104,7 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
     val state = env.data?.state
     val pair = state?.pair
 
-    LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         try {
             env.graph.engine.sync()
             loaded = true
@@ -108,8 +113,8 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
         }
     }
     // Live: the moment the partner joins, move on.
-    LaunchedEffect(loaded, pair?.id, state?.members?.size, state?.role) {
-        if (!loaded || state == null) return@LaunchedEffect
+    PageEffect(loaded, pair?.id, state?.members?.size, state?.role) {
+        if (!loaded || state == null) return@PageEffect
         when {
             state.pair == null -> vm.reset(Route.PairUp)
             add && state.role != ROLE_OWNER -> vm.selectTab("settings")
@@ -142,68 +147,75 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
         vm.reset(Route.Welcome)
     }
 
-    if (waiting) {
-        Screen(
-            onRefresh = env::refresh,
-            bottom = {
-                if (hours > 0) {
-                    Btn(t["share"], ::share, Modifier.fillMaxWidth())
-                    Btn(t["show_qr"], { waiting = false }, Modifier.fillMaxWidth(), ghost = true)
-                } else {
-                    Btn(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
-                }
-                Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
-            },
-        ) {
-            H1(t["wait_title"], Modifier.padding(top = 24.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Avatar(env.user?.avatarKey, 88.dp)
-                EmptySlot()
-            }
-            P(t["wait_sub"], center = true)
-            GpCard {
-                SmallText(t["your_code"])
-                CodeText(code)
-                SmallText(expiry)
-            }
-        }
-    } else {
-        Screen(
-            onRefresh = env::refresh,
-            bottom = {
-                if (hours > 0) {
-                    Btn(t["share"], ::share, Modifier.fillMaxWidth())
-                    Btn(t["copy_code"], {
-                        platform.copy(raw)
-                        vm.showToast(t["copied"])
-                    }, Modifier.fillMaxWidth(), ghost = true)
-                    if (add) {
-                        Link(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
-                        Link(t["back"], { vm.back() }, Modifier.fillMaxWidth())
+    val moving = LocalMotion.current
+    val shift = with(LocalDensity.current) { 36.dp.roundToPx() }
+    AnimatedContent(
+        targetState = waiting,
+        transitionSpec = { pageTransition(if (targetState) Direction.FORWARD else Direction.BACK, shift, moving) },
+    ) { showWaiting ->
+        if (showWaiting) {
+            Screen(
+                onRefresh = env::refresh,
+                bottom = {
+                    if (hours > 0) {
+                        Btn(t["share"], ::share, Modifier.fillMaxWidth())
+                        Btn(t["show_qr"], { waiting = false }, Modifier.fillMaxWidth(), ghost = true)
                     } else {
-                        Link(t["i_shared"], { waiting = true }, Modifier.fillMaxWidth())
+                        Btn(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
                     }
-                } else {
-                    Btn(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
+                    Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
+                },
+            ) {
+                H1(t["wait_title"], Modifier.padding(top = 24.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(env.user?.avatarKey, 88.dp)
+                    EmptySlot()
                 }
-                if (!add) Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
-            },
-        ) {
-            Dots(3, 3)
-            H1(t["invite_title"])
-            GpCard {
-                if (raw.isNotEmpty()) QrCode(link)
-                CodeText(code)
-                SmallText(expiry)
-                SelectionContainer {
-                    Txt(link, font(12, 400, colors.sub).copy(textAlign = TextAlign.Center))
+                P(t["wait_sub"], center = true)
+                GpCard {
+                    SmallText(t["your_code"])
+                    CodeText(code)
+                    SmallText(expiry)
                 }
             }
-            P(t["invite_help"])
+        } else {
+            Screen(
+                onRefresh = env::refresh,
+                bottom = {
+                    if (hours > 0) {
+                        Btn(t["share"], ::share, Modifier.fillMaxWidth())
+                        Btn(t["copy_code"], {
+                            platform.copy(raw)
+                            vm.showToast(t["copied"])
+                        }, Modifier.fillMaxWidth(), ghost = true)
+                        if (add) {
+                            Link(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
+                            Link(t["back"], { vm.back() }, Modifier.fillMaxWidth())
+                        } else {
+                            Link(t["i_shared"], { waiting = true }, Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Btn(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
+                    }
+                    if (!add) Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
+                },
+            ) {
+                Dots(3, 3)
+                H1(t["invite_title"])
+                GpCard {
+                    if (raw.isNotEmpty()) QrCode(link)
+                    CodeText(code)
+                    SmallText(expiry)
+                    SelectionContainer {
+                        Txt(link, font(12, 400, colors.sub).copy(textAlign = TextAlign.Center))
+                    }
+                }
+                P(t["invite_help"])
+            }
         }
     }
 }

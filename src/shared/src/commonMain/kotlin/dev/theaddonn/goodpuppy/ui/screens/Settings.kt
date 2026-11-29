@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,11 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -44,8 +50,10 @@ import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.platform.DesktopOptions
+import dev.theaddonn.goodpuppy.ui.Arrive
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
+import dev.theaddonn.goodpuppy.ui.Collapse
 import dev.theaddonn.goodpuppy.ui.Confirm
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
@@ -54,14 +62,17 @@ import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PALETTES
+import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Section
 import dev.theaddonn.goodpuppy.ui.Select
 import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.amount
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.motion
 import dev.theaddonn.goodpuppy.ui.paletteAccent
 import dev.theaddonn.goodpuppy.ui.rememberNotificationPermissionRequest
 import dev.theaddonn.goodpuppy.ui.tap
@@ -110,11 +121,12 @@ private fun Action(
     opens: Boolean = false,
 ) {
     val arrow = colors.sub
+    val wash = PressFeedback(wash = colors.tx.copy(alpha = 0.07f))
     Row(
         Modifier
             .fillMaxWidth()
             .background(colors.card)
-            .tap(onClick = onClick)
+            .tap(feedback = wash, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,41 +161,71 @@ private fun Swatches(env: Env) {
             val on = env.settings.palette == name
             val color = Color(paletteAccent(name))
             val label = env.t["pal_$name"]
+            val chosen = amount(on, 240)
             Box(
                 Modifier
                     .size(40.dp)
-                    .tap(role = Role.RadioButton) { env.graph.prefs.updateSettings { it.copy(palette = name) } }
+                    .tap(role = Role.RadioButton, feedback = PressFeedback.Icon) {
+                        env.graph.prefs.updateSettings { it.copy(palette = name) }
+                    }
                     .semantics {
                         selected = on
                         contentDescription = label
-                    }
-                    .border(2.5.dp, if (on) color else Color.Transparent, CircleShape),
+                    },
                 contentAlignment = Alignment.Center,
             ) {
+                // The ring closes in around the chosen dot.
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .graphicsLayer {
+                            scaleX = 1.25f - 0.25f * chosen
+                            scaleY = scaleX
+                            alpha = chosen
+                        }
+                        .border(2.5.dp, color, CircleShape),
+                )
                 Box(Modifier.size(28.dp).background(color, CircleShape))
             }
         }
     }
 }
 
-/** System, light or dark, as one control. */
+/** System, light or dark, as one control: the highlight slides to the chosen one. */
 @Composable
 private fun Modes(env: Env) {
     val c = colors
+    val modes = listOf("system", "light", "dark")
+    val at by animateFloatAsState(modes.indexOf(env.settings.mode).coerceAtLeast(0).toFloat(), motion(260, Arrive))
     Txt(env.t["mode_title"], font(14, 700, c.tx))
     Row(
-        Modifier.fillMaxWidth().background(c.bg, RoundedCornerShape(16.dp)).padding(4.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(c.bg, RoundedCornerShape(16.dp))
+            .padding(4.dp)
+            .drawBehind {
+                val gap = 4.dp.toPx()
+                val line = 2.dp.toPx()
+                val width = (size.width - gap * (modes.size - 1)) / modes.size
+                val left = at * (width + gap)
+                val round = CornerRadius(12.dp.toPx())
+                drawRoundRect(c.chip, Offset(left, 0f), Size(width, size.height), round)
+                drawRoundRect(
+                    c.ac,
+                    Offset(left + line / 2, line / 2),
+                    Size(width - line, size.height - line),
+                    CornerRadius(round.x - line / 2),
+                    style = Stroke(line),
+                )
+            },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf("system", "light", "dark").forEach { mode ->
+        modes.forEach { mode ->
             val on = env.settings.mode == mode
-            val shape = RoundedCornerShape(12.dp)
             Box(
                 Modifier
                     .weight(1f)
                     .height(40.dp)
-                    .background(if (on) c.chip else Color.Transparent, shape)
-                    .border(2.dp, if (on) c.ac else Color.Transparent, shape)
                     .tap(role = Role.RadioButton) { env.graph.prefs.updateSettings { it.copy(mode = mode) } }
                     .semantics { selected = on },
                 contentAlignment = Alignment.Center,
@@ -247,7 +289,9 @@ private fun NotificationSettings(env: Env) {
                     Hint(t["notif_ios_hint"])
                 }
             }
-            if (platform.supportsInstantNotifications && env.settings.instantNotifications) {
+            val connection = platform.supportsInstantNotifications && env.settings.instantNotifications
+            // Only uncovered: faded, the hairline colour behind the rows would show through.
+            Collapse(connection, fade = false) {
                 Action(
                     t["notif_hide_fixed"],
                     platform::openConnectionNotificationSettings,
@@ -424,8 +468,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true) {
-        banner()
+    Screen(tabs = true, banner = banner) {
         H1(t["settings_title"])
         Group {
             Part {

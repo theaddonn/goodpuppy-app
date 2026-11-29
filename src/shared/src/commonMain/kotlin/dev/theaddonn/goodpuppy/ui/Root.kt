@@ -1,8 +1,18 @@
 package dev.theaddonn.goodpuppy.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +28,7 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,7 +99,7 @@ fun Root(vm: AppViewModel) {
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val palette = palette(settings.palette, dark)
+    val target = palette(settings.palette, dark)
     val sheet = remember { mutableStateOf<SheetSpec?>(null) }
     val route = vm.route
 
@@ -102,9 +116,20 @@ fun Root(vm: AppViewModel) {
         onStopOrDispose { if (userId != null) vm.graph.realtime.release() }
     }
 
-    SystemBars(dark = palette.dark, followsSystem = settings.mode == "system")
     AskForNotifications(env, active = session != null && (route is Route.Main || route is Route.Invite))
 
+    val moving = rememberAnimationsEnabled()
+    CompositionLocalProvider(LocalMotion provides moving) {
+        val palette = fading(target)
+        // The icons change over when the page under them does, not before.
+        SystemBars(dark = palette.bg.luminance() < 0.4f, followsSystem = settings.mode == "system")
+        Themed(env, palette, sheet)
+    }
+}
+
+@Composable
+private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>) {
+    val vm = env.vm
     CompositionLocalProvider(
         LocalPalette provides palette,
         LocalDesktop provides (vm.graph.platform.desktop != null),
@@ -113,55 +138,94 @@ fun Root(vm: AppViewModel) {
     ) {
         AppBackHandler(enabled = vm.canGoBack, onBack = vm::back)
         Box(Modifier.fillMaxSize().background(palette.bg).imePadding()) {
-            // A fresh composition per route, as the website gets a fresh page.
-            key(route) {
-                when (route) {
-                    Route.Splash -> SplashScreen(env)
-                    is Route.Lang -> LangScreen(env, route.next)
-                    Route.Welcome -> WelcomeScreen(env)
-                    Route.Profile -> ProfileScreen(env)
-                    Route.Account -> AccountScreen(env)
-                    is Route.Join -> JoinScreen(env, route.code)
-                    Route.PairUp -> PairScreen(env)
-                    is Route.Invite -> InviteScreen(env, route.add, route.fresh)
-                    Route.Login -> LoginScreen(env)
-                    is Route.Main -> MainScreen(env, route.tab)
-                }
-            }
+            Pages(env)
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
-            sheet.value?.let { RootSheet(it) }
-            if (vm.toast.isNotEmpty()) {
-                Txt(
-                    vm.toast,
-                    font(16, 700, palette.bg).copy(textAlign = TextAlign.Center),
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 16.dp, end = 16.dp, bottom = 96.dp + navBottom())
-                        .widthIn(max = 440.dp)
-                        .fillMaxWidth()
-                        .background(palette.tx, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            sheet.value?.let { spec ->
+                key(spec) { SheetLayer(spec, onGone = { if (sheet.value === spec) sheet.value = null }) }
             }
+            Toast(vm.toast)
         }
     }
 }
 
-/**
- * The sheet's backdrop and body are clickable only to keep clicks from the page underneath, so they
- * mustn't get the pointing hand; what is in the sheet must.
- */
+/** All tabs are one page: the tab bar stays where it is while they change. */
+private val Route.page: Any get() = if (this is Route.Main) "main" else this
+
+/** A fresh composition per route, as the website gets a fresh page, and a way from one to the next. */
 @Composable
-private fun RootSheet(sheet: SheetSpec) {
-    val desktop = LocalDesktop.current
-    val shown = remember(sheet, desktop) {
-        SheetSpec(sheet.title, sheet.onClose) {
-            CompositionLocalProvider(LocalDesktop provides desktop) { sheet.content(this) }
+private fun Pages(env: Env) {
+    val vm = env.vm
+    val moving = LocalMotion.current
+    val shift = with(LocalDensity.current) { 36.dp.roundToPx() }
+    val focus = LocalFocusManager.current
+    // The keyboard doesn't come along to the next page.
+    LaunchedEffect(vm.route.page) { focus.clearFocus() }
+
+    AnimatedContent(
+        targetState = vm.route,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { pageTransition(vm.direction, shift, moving) },
+        contentKey = { it.page },
+    ) { route ->
+        val current = route.page == vm.route.page
+        // A page on its way out keeps showing what it last did: signing out must not empty it first.
+        val held = remember { Held(env) }
+        if (current) held.value = env
+        val shown = held.value
+        Box(Modifier.fillMaxSize().inert(!current)) {
+            CompositionLocalProvider(LocalOnPage provides current) { Page(shown, route) }
         }
     }
-    CompositionLocalProvider(LocalDesktop provides false) { SheetLayer(shown) }
+}
+
+@Composable
+private fun Page(shown: Env, route: Route) {
+    when (route) {
+        Route.Splash -> SplashScreen(shown)
+        is Route.Lang -> LangScreen(shown, route.next)
+        Route.Welcome -> WelcomeScreen(shown)
+        Route.Profile -> ProfileScreen(shown)
+        Route.Account -> AccountScreen(shown)
+        is Route.Join -> JoinScreen(shown, route.code)
+        Route.PairUp -> PairScreen(shown)
+        is Route.Invite -> InviteScreen(shown, route.add, route.fresh)
+        Route.Login -> LoginScreen(shown)
+        is Route.Main -> MainScreen(shown, route.tab)
+    }
+}
+
+@Composable
+private fun BoxScope.Toast(message: String) {
+    val shown = latest(message.ifEmpty { null })
+    val moving = LocalMotion.current
+    AnimatedVisibility(
+        visible = message.isNotEmpty(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp + navBottom()),
+        enter = if (moving) {
+            fadeIn(tween(180)) + slideInVertically(tween(320, easing = Arrive)) { it }
+        } else {
+            EnterTransition.None
+        },
+        exit = if (moving) {
+            fadeOut(tween(200)) + slideOutVertically(tween(200, easing = Leave)) { it / 2 }
+        } else {
+            ExitTransition.None
+        },
+    ) {
+        Txt(
+            shown.orEmpty(),
+            font(16, 700, colors.bg).copy(textAlign = TextAlign.Center),
+            Modifier
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .background(colors.tx, RoundedCornerShape(16.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
 }
 
 /** Asks once, when there is first something to be notified about. */

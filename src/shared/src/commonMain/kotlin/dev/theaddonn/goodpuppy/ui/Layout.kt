@@ -1,7 +1,7 @@
 package dev.theaddonn.goodpuppy.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,11 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,11 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -67,6 +73,7 @@ fun Screen(
     centered: Boolean = false,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     onRefresh: (suspend () -> Unit)? = null,
+    banner: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val pull = onRefresh?.let { rememberPullState(it) }
@@ -93,9 +100,11 @@ fun Screen(
                     .widthIn(max = 432.dp)
                     .fillMaxWidth()
                     .padding(bottom = if (bottom != null) 16.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
+            ) {
+                // Brings its own space below, so that it can open and close.
+                banner()
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+            }
             if (bottom != null) {
                 Column(
                     Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(top = 16.dp),
@@ -128,33 +137,78 @@ fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifie
     ) {
         Row(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             tabs.forEach { tab ->
-                val active = tab.id == current
-                val tint = if (active) c.ghost else c.sub
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .tap(role = Role.Tab) { onSelect(tab.id) }
-                        .semantics { selected = active },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    val pill = if (active) c.chip else Color.Transparent
-                    Box(
-                        Modifier.size(56.dp, 30.dp).background(pill, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TabIcon(tab.id, filled = active, tint = tint, behind = c.chip)
-                    }
-                    Txt(tab.label, font(12, if (active) 800 else 700, tint), maxLines = 1)
-                }
+                key(tab.id) { TabItem(tab, tab.id == current, onSelect, Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/** The pill grows out from behind a newly chosen tab's icon, and the icon hops. */
+@Composable
+private fun TabItem(tab: Tab, active: Boolean, onSelect: (String) -> Unit, modifier: Modifier) {
+    val c = colors
+    val chosen = amount(active, 220)
+    val tint = lerp(c.sub, c.ghost, chosen)
+    val moving = LocalMotion.current
+    val hop = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        val newly = active && !was
+        was = active
+        if (newly && moving) {
+            // Starts from its own size: shrinking it first would show as a flicker.
+            hop.animateTo(
+                1f,
+                keyframes {
+                    durationMillis = 360
+                    1.2f at 130
+                    0.95f at 260
+                },
+            )
+        } else {
+            hop.snapTo(1f)
+        }
+    }
+    Column(
+        modifier
+            .tap(role = Role.Tab, feedback = PressFeedback.Icon) { onSelect(tab.id) }
+            .semantics { selected = active },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        val pill = c.chip
+        Box(
+            Modifier.size(56.dp, 30.dp).drawBehind {
+                if (chosen > 0f) {
+                    val width = size.width * (0.5f + 0.5f * chosen)
+                    drawRoundRect(
+                        pill,
+                        topLeft = Offset((size.width - width) / 2, 0f),
+                        size = Size(width, size.height),
+                        cornerRadius = CornerRadius(size.height / 2),
+                        alpha = chosen,
+                    )
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.graphicsLayer {
+                    scaleX = hop.value
+                    scaleY = hop.value
+                },
+            ) { TabIcon(tab.id, filled = active, tint = tint, behind = c.chip) }
+        }
+        Txt(tab.label, font(12, if (active) 800 else 700, tint), maxLines = 1)
+    }
+}
+
 // ---- bottom sheet ----
 
-class SheetSpec(val title: () -> String, val onClose: () -> Unit, val content: @Composable ColumnScope.() -> Unit)
+class SheetSpec(val title: () -> String, val onClose: () -> Unit, val content: @Composable ColumnScope.() -> Unit) {
+    /** False once the screen no longer wants it. It is still drawn while it slides away. */
+    var open by mutableStateOf(true)
+}
 
 /** Sheets are declared by screens but drawn at the root, above the tab bar. */
 val LocalSheetHost = compositionLocalOf<MutableState<SheetSpec?>> { mutableStateOf(null) }
@@ -169,25 +223,63 @@ fun Sheet(open: Boolean, title: String, onClose: () -> Unit, content: @Composabl
     DisposableEffect(host) {
         val spec = SheetSpec({ latestTitle }, { latestClose() }, { latestContent() })
         host.value = spec
-        onDispose { if (host.value === spec) host.value = null }
+        onDispose { spec.open = false }
     }
 }
 
+/** [onGone] is called once a closed sheet has left the screen. */
 @Composable
-fun SheetLayer(spec: SheetSpec) {
+fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
+    val open = spec.open
+    AppBackHandler(enabled = open, onBack = spec.onClose)
+    val moving = LocalMotion.current
+    val focus = LocalFocusManager.current
+    // 0 out of sight, 1 fully up.
+    val progress = remember { Animatable(if (moving) 0f else 1f) }
+    LaunchedEffect(open) {
+        if (open) {
+            progress.animateTo(1f, tween(320, easing = Arrive))
+        } else {
+            // Puts the keyboard away as the sheet goes, not after.
+            focus.clearFocus()
+            if (moving) progress.animateTo(0f, tween(200, easing = Leave))
+            onGone()
+        }
+    }
+    // The backdrop and the body are clickable only to keep clicks from the page underneath, so they mustn't
+    // get a desktop's pointing hand; what is in the sheet must.
+    val desktop = LocalDesktop.current
+    CompositionLocalProvider(LocalDesktop provides false) {
+        SheetParts(spec, open, { progress.value }) { CompositionLocalProvider(LocalDesktop provides desktop, it) }
+    }
+}
+
+/** [progress] runs from 0, out of sight, to 1, fully up. */
+@Composable
+private fun SheetParts(
+    spec: SheetSpec,
+    open: Boolean,
+    progress: () -> Float,
+    inside: @Composable (@Composable () -> Unit) -> Unit,
+) {
     val c = colors
-    AppBackHandler(onBack = spec.onClose)
-    val motion = rememberAnimationsEnabled()
-    val progress = remember(spec) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(spec) { progress.animateTo(1f, tween(200, easing = LinearOutSlowInEasing)) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val limit = maxHeight * 0.9f
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = progress() }
                 .background(Color(0x73000000))
-                .tap(onClick = spec.onClose)
-                .semantics { contentDescription = "Cerrar / Close" },
+                // On its way out it no longer stands between the finger and the page.
+                .then(
+                    if (open) {
+                        Modifier
+                            .tap(feedback = null, onClick = spec.onClose)
+                            .semantics { contentDescription = "Cerrar / Close" }
+                    } else {
+                        Modifier
+                    },
+                ),
         )
         val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         Column(
@@ -196,19 +288,17 @@ fun SheetLayer(spec: SheetSpec) {
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .heightIn(max = limit)
-                .graphicsLayer {
-                    alpha = progress.value
-                    translationY = (1f - progress.value) * 30.dp.toPx()
-                }
+                .graphicsLayer { translationY = (1f - progress()) * size.height }
                 .background(c.bg, shape)
-                .tap {}
+                .tap(feedback = null) {}
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp + navBottom())
                 .semantics { paneTitle = spec.title() },
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Txt(spec.title(), font(20, 800, c.tx))
-            spec.content(this)
+            val column = this
+            inside { spec.content(column) }
         }
     }
 }

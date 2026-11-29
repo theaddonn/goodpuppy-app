@@ -130,7 +130,7 @@ fun PullIndicator(state: PullState, top: Dp, modifier: Modifier = Modifier) {
             .border(1.dp, c.bd, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (state.refreshing && rememberAnimationsEnabled()) {
+        if (state.refreshing && LocalMotion.current) {
             val turn = rememberInfiniteTransition().animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,

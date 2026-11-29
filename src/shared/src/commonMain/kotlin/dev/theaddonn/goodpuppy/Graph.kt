@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "2.0.0"
+const val APP_VERSION = "1.0.0"
 
 /** The handful of process-wide objects that the screens and the background work share. */
 class Graph(val platform: Platform, baseUrl: String) {

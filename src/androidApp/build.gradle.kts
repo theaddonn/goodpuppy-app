@@ -25,8 +25,8 @@ android {
         applicationId = "dev.theaddonn.goodpuppy"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "1.0.0"
         buildConfigField("String", "BASE_URL", "\"https://goodpuppy.app\"")
     }
 

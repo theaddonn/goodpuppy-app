@@ -1,0 +1,61 @@
+name: Android
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OUT: ${{ github.workspace }}/ci-out
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Block the real server
+        run: bash tools/ci/block-real-server.sh
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Start the mock server
+        run: bash tools/ci/start-mock.sh "$OUT/logs/mock-server.log"
+
+      # --rerun: the integration tests depend on a server Gradle doesn't know about, so a cached
+      # result must not stand in for them. --continue: a failing test still lets the app build.
+      - name: Test and build
+        env:
+          GP_MOCK_URL: http://127.0.0.1:8090
+        run: |
+          ./gradlew :shared:testAndroidHostTest --rerun :androidApp:assembleDebug \
+            --continue --stacktrace 2>&1 | tee "$OUT/logs/gradle.log"
+
+      - name: Collect reports
+        if: ${{ always() }}
+        run: |
+          mkdir -p "$OUT/reports"
+          cp -R shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
+          cp -R shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
+          python3 -I tools/ci/summarize.py "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: android-reports
+          path: ci-out
+          retention-days: 7
+          if-no-files-found: warn

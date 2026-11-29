@@ -1,0 +1,281 @@
+name: iOS
+
+# macOS minutes cost ten times as much, so this only runs for changes that can affect the iOS app.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, kmp]
+    paths:
+      - 'shared/**'
+      - 'iosApp/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/ios.yml'
+      - 'tools/ci/**'
+      - '!**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+# One job on purpose: every job would pay again for the checkout, the caches and the toolchain.
+# Once the project is generated, each stage runs even if an earlier one failed, so that one run
+# reports as much as it can. The job still ends up red.
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      # Kotlin 2.4.21 supports Xcode up to 26.4 (kotlinlang.org compatibility guide).
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      IOS_VERSION: '26.4'
+      BUNDLE_ID: dev.theaddonn.goodpuppy
+      OUT: ${{ github.workspace }}/ci-out
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare the runner
+        run: |
+          mkdir -p "$OUT/logs" "$OUT/screenshots" "$OUT/reports" "$OUT/crashes"
+          bash tools/ci/block-real-server.sh
+          # Xcode's build phase runs Gradle, which needs the Android SDK even for iOS targets.
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          xcodebuild -version
+          xcrun simctl list runtimes
+          sysctl -n hw.ncpu hw.memsize
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Restore the Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ios-gradle-${{ hashFiles('*.gradle.kts', '*/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ios-gradle-
+
+      - name: Restore the Kotlin/Native cache
+        id: konan-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: ios-konan-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: ios-konan-
+
+      - name: Start the mock server
+        id: mock
+        run: bash tools/ci/start-mock.sh "$OUT/logs/mock-server.log"
+
+      # Separate from running them: this outcome decides whether the downloads are worth caching.
+      - name: Compile the Kotlin tests
+        id: klink
+        timeout-minutes: 25
+        run: |
+          ./gradlew :shared:linkDebugTestIosSimulatorArm64 --stacktrace 2>&1 |
+            tee "$OUT/logs/gradle-link-tests.log"
+
+      - name: Run the Kotlin tests in the simulator
+        if: ${{ !cancelled() && steps.klink.outcome == 'success' }}
+        timeout-minutes: 15
+        env:
+          GP_MOCK_URL: http://localhost:8090
+        run: |
+          echo "=== Kotlin simulator tests ===" >> "$OUT/logs/mock-server.log"
+          ./gradlew :shared:iosSimulatorArm64Test --rerun --stacktrace 2>&1 |
+            tee "$OUT/logs/gradle-tests.log"
+
+      # Everything that runs the app depends on this step, and this step on the mock having started:
+      # nothing must run if blocking the real server failed.
+      - name: Generate the Xcode project
+        id: xcodegen
+        if: ${{ !cancelled() && steps.mock.outcome == 'success' }}
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd iosApp
+          xcodegen generate 2>&1 | tee "$OUT/logs/xcodegen.log"
+
+      - name: Boot a simulator
+        id: sim
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          udid=$(python3 -I tools/ci/pick_simulator.py "$IOS_VERSION")
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          # No keyboard tutorial in the way, and no autocorrect rewriting what the test types.
+          for key in DidShowContinuousPathIntroduction:true KeyboardAutocorrection:false KeyboardPrediction:false; do
+            xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences "${key%:*}" -bool "${key#*:}" || true
+          done
+          xcrun simctl spawn "$udid" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
+
+      - name: Build the app and the UI tests
+        id: build
+        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
+        timeout-minutes: 30
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcodebuild build-for-testing \
+            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
+            CODE_SIGN_IDENTITY="-" 2>&1 |
+            tee "$OUT/logs/xcodebuild-simulator.log" | xcbeautify --preserve-unbeautified
+
+      # If the UI tests don't compile, the app may still build and can at least be launched.
+      - name: Build the app alone
+        id: apponly
+        if: ${{ !cancelled() && steps.build.outcome == 'failure' }}
+        timeout-minutes: 20
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcodebuild build \
+            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
+            CODE_SIGN_IDENTITY="-" 2>&1 |
+            tee "$OUT/logs/xcodebuild-app-only.log" | xcbeautify --preserve-unbeautified
+
+      # The runner has little memory, and the Gradle daemons are not needed while the app runs.
+      - name: Stop Gradle
+        if: ${{ !cancelled() }}
+        run: ./gradlew --stop || true
+
+      # Independent of XCUITest: shows whether the app starts at all, with its console output
+      # (which is where an uncaught Kotlin exception ends up).
+      - name: Launch smoke test
+        id: smoke
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.apponly.outcome == 'success') }}
+        timeout-minutes: 5
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd-sim/Build/Products/Debug-iphonesimulator/GoodPuppy.app"
+          SIMCTL_CHILD_GP_BASE_URL=http://localhost:8090 \
+            xcrun simctl launch --console-pty "$UDID" "$BUNDLE_ID" > "$OUT/logs/app-console.log" 2>&1 &
+          console=$!
+          sleep 20
+          xcrun simctl io "$UDID" screenshot "$OUT/screenshots/0-smoke-launch.png"
+          alive=true
+          kill -0 "$console" 2>/dev/null || alive=false
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          wait "$console" || true
+          cat "$OUT/logs/app-console.log"
+          xcrun simctl uninstall "$UDID" "$BUNDLE_ID" || true
+          if [ "$alive" != true ]; then
+            echo "::error::The app exited within 20 seconds of being launched."
+            exit 1
+          fi
+
+      # Not after a crash on launch: every lookup would wait for its timeout, at macOS prices.
+      - name: UI tests
+        id: ui
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.smoke.outcome == 'success' }}
+        timeout-minutes: 25
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          # xcodebuild hands TEST_RUNNER_* to the test process, without the prefix.
+          TEST_RUNNER_GP_MOCK_URL: http://localhost:8090
+          TEST_RUNNER_GP_SCREENSHOT_DIR: ${{ github.workspace }}/ci-out/screenshots
+        run: |
+          echo "=== UI tests ===" >> "$OUT/logs/mock-server.log"
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'process == "GoodPuppy"' > "$OUT/logs/simulator.log" 2>&1 &
+          stream=$!
+          trap 'kill "$stream" 2>/dev/null || true' EXIT
+          xcodebuild test-without-building \
+            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
+            -only-testing:GoodPuppyUITests -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
+            -maximum-test-execution-time-allowance 900 -collect-test-diagnostics never \
+            -resultBundlePath "$OUT/GoodPuppy-UITests.xcresult" 2>&1 |
+            tee "$OUT/logs/xcodebuild-ui-tests.log" | xcbeautify --preserve-unbeautified
+
+      - name: Build the unsigned device .ipa
+        id: ipa
+        # Not when even the debug app failed to build: the slow release build would fail the same way.
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' && steps.apponly.outcome != 'failure' }}
+        timeout-minutes: 30
+        run: |
+          xcodebuild build \
+            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 |
+            tee "$OUT/logs/xcodebuild-device.log" | xcbeautify --preserve-unbeautified
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/dd-device/Build/Products/Release-iphoneos/GoodPuppy.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/GoodPuppy-unsigned.ipa" Payload)
+          ls -l GoodPuppy-unsigned.ipa
+
+      - name: Upload the .ipa
+        if: ${{ !cancelled() && steps.ipa.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: GoodPuppy-unsigned-ipa
+          path: GoodPuppy-unsigned.ipa
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Collect results
+        if: ${{ always() }}
+        timeout-minutes: 5
+        run: |
+          cp -R shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
+          cp -R shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
+          cp "$HOME"/Library/Logs/DiagnosticReports/*.ips "$OUT/crashes/" 2>/dev/null || true
+          result="$OUT/GoodPuppy-UITests.xcresult"
+          if [ -d "$result" ]; then
+            xcrun xcresulttool get test-results summary --path "$result" > "$OUT/reports/ui-test-summary.json" || true
+            # Screenshots and element trees as plain files, even if the test couldn't write its own.
+            xcrun xcresulttool export attachments --path "$result" --output-path "$OUT/attachments" || true
+          fi
+          python3 -I tools/ci/summarize.py "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots, result bundle and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-results
+          path: ci-out
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Stop Gradle before saving its cache
+        if: ${{ !cancelled() }}
+        run: ./gradlew --stop || true
+
+      # Saved here rather than by actions/cache's post step, which skips failed jobs: a broken
+      # Swift file must not cost another download of the toolchain on the next run.
+      - name: Save the Gradle cache
+        if: ${{ !cancelled() && steps.gradle-cache.outputs.cache-hit != 'true' && (steps.klink.outcome == 'success' || steps.ipa.outcome == 'success') }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+      - name: Save the Kotlin/Native cache
+        if: ${{ !cancelled() && steps.konan-cache.outputs.cache-hit != 'true' && (steps.klink.outcome == 'success' || steps.ipa.outcome == 'success') }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}

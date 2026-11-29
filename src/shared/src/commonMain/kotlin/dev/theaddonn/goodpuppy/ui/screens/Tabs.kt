@@ -216,7 +216,8 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 )
             }
             Check(reward.active, { draft = reward.copy(active = it) }) { Txt(t["reward_active"], CheckLabel) }
-            Btn(t["save"], ::save, Modifier.fillMaxWidth(), enabled = !busy)
+            val filled = reward.title.isNotBlank() && reward.cost.isNotBlank()
+            Btn(t["save"], ::save, Modifier.fillMaxWidth(), enabled = !busy && filled)
             if (reward.id != null) {
                 Btn(t["delete"], { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true)
             }

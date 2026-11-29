@@ -189,6 +189,7 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                                 if (saved) {
                                     amount = ""
                                     reason = ""
+                                    sign = 1
                                     saved = false
                                     busy = false
                                 }
@@ -328,7 +329,8 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                     label = t["reason"],
                 )
             }
-            Btn(t["save"], ::save, Modifier.fillMaxWidth(), enabled = !busy)
+            val filled = amount.isNotBlank() && reason.isNotBlank()
+            Btn(t["save"], ::save, Modifier.fillMaxWidth(), enabled = !busy && filled)
         }
     }
 }

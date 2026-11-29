@@ -3,8 +3,8 @@ package dev.theaddonn.goodpuppy
 import dev.theaddonn.goodpuppy.data.GpState
 import dev.theaddonn.goodpuppy.data.LedgerEntry
 import dev.theaddonn.goodpuppy.data.Member
-import dev.theaddonn.goodpuppy.data.Part
 import dev.theaddonn.goodpuppy.data.Pair
+import dev.theaddonn.goodpuppy.data.Part
 import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.Reward
 import dev.theaddonn.goodpuppy.data.ServerData
@@ -34,8 +34,13 @@ class DiffTest {
         requests: List<Redemption> = emptyList(),
     ) = ServerData(GpState(Pair("pair", status), role, members = members), ledger, rewards, requests)
 
-    private fun entry(id: String, amount: Int, puppy: String = "luna", type: String = "manual", at: String = "2026-01-02") =
-        LedgerEntry(id, type, "why", amount, at, puppy)
+    private fun entry(
+        id: String,
+        amount: Int,
+        puppy: String = "luna",
+        type: String = "manual",
+        at: String = "2026-01-02",
+    ) = LedgerEntry(id, type, "why", amount, at, puppy)
 
     private fun request(id: String, cost: Int = 20) = Redemption(id, "requested", "luna", "luna", "Walk", cost)
 
@@ -68,7 +73,8 @@ class DiffTest {
     @Test
     fun `an old entry sliding back into the window is not news`() {
         val before = data("puppy", ledger = listOf(entry("new", 1, at = "2026-01-05")))
-        val after = data("puppy", ledger = listOf(entry("new", 1, at = "2026-01-05"), entry("old", 1, at = "2026-01-01")))
+        val after =
+            data("puppy", ledger = listOf(entry("new", 1, at = "2026-01-05"), entry("old", 1, at = "2026-01-01")))
         assertTrue(changes("luna", before, after).isEmpty())
     }
 
@@ -102,7 +108,10 @@ class DiffTest {
         assertEquals(listOf(Event.Joined(milo)), joined)
         assertEquals(listOf(Event.Left(luna)), changes("alex", data("owner"), data("owner", members = listOf(alex))))
         assertEquals(listOf(Event.RoleChanged("owner")), changes("luna", data("puppy"), data("owner")))
-        assertEquals(listOf(Event.PausedChanged(true)), changes("luna", data("puppy"), data("puppy", status = "paused")))
+        assertEquals(
+            listOf(Event.PausedChanged(true)),
+            changes("luna", data("puppy"), data("puppy", status = "paused")),
+        )
         assertEquals(listOf(Event.RemovedFromGroup), changes("luna", data("puppy"), ServerData(GpState())))
     }
 

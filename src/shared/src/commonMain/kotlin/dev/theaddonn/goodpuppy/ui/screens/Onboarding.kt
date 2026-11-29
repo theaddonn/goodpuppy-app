@@ -123,7 +123,12 @@ fun SplashScreen(env: Env) {
     }
 
     Screen(centered = true) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { Paw(64.dp, colors.tx.takeIf { colors.dark } ?: androidx.compose.ui.graphics.Color(0xFF3B2A2A)) }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Paw(
+                64.dp,
+                colors.tx.takeIf { colors.dark } ?: androidx.compose.ui.graphics.Color(0xFF3B2A2A),
+            )
+        }
         if (offline) {
             P(env.t["offline"], center = true)
             Btn(env.t["retry"], { attempt++ }, Modifier.fillMaxWidth())
@@ -185,7 +190,9 @@ fun ProfileScreen(env: Env) {
     val draft = env.vm.draft
     Screen(
         bottom = {
-            Btn(t["continue"], { env.vm.push(Route.Account) }, Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank())
+            Btn(t["continue"], {
+                env.vm.push(Route.Account)
+            }, Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank())
         },
     ) {
         Dots(if (draft.joining) 2 else 3, 1)
@@ -206,7 +213,11 @@ fun ProfileScreen(env: Env) {
                     val chosen = draft.avatar == key
                     Box(
                         Modifier
-                            .border(4.dp, if (chosen) colors.ac else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
+                            .border(
+                                4.dp,
+                                if (chosen) colors.ac else androidx.compose.ui.graphics.Color.Transparent,
+                                CircleShape,
+                            )
                             .padding(4.dp)
                             .tap { env.vm.draft = env.vm.draft.copy(avatar = key) }
                             .semantics {
@@ -218,7 +229,11 @@ fun ProfileScreen(env: Env) {
             }
         }
         if (draft.joining) {
-            val labels = Strings(env.settings.lang, Pair("", ownerLabel = draft.labels?.owner.orEmpty(), puppyLabel = draft.labels?.puppy.orEmpty()))
+            val labels =
+                Strings(
+                    env.settings.lang,
+                    Pair("", ownerLabel = draft.labels?.owner.orEmpty(), puppyLabel = draft.labels?.puppy.orEmpty()),
+                )
             P(t("your_role_is", "role" to labels.role(draft.role)))
         } else {
             Field(t["your_role"]) {
@@ -285,19 +300,46 @@ fun AccountScreen(env: Env) {
         P(t["account_sub"])
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["email"]) {
-                Input(email, { email = it }, placeholder = "tu@correo.com", keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"])
+                Input(
+                    email,
+                    {
+                        email = it
+                    },
+                    placeholder = "tu@correo.com",
+                    keyboard = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                    label = t["email"],
+                )
             }
             Field(t["password"]) {
-                Input(password, { password = it }, placeholder = t["password_ph"], password = true, imeAction = ImeAction.Done, onImeAction = ::submit, label = t["password"])
+                Input(
+                    password,
+                    {
+                        password = it
+                    },
+                    placeholder = t["password_ph"],
+                    password = true,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::submit,
+                    label = t["password"],
+                )
             }
             Check(adult, { adult = it }) {
                 val links = TextLinkStyles(SpanStyle(color = colors.ghost, fontWeight = FontWeight(800)))
                 Txt(
                     buildAnnotatedString {
                         append(t["adult_a"] + " ")
-                        withLink(LinkAnnotation.Clickable("terms", links) { env.graph.platform.openUrl("$SITE/terms") }) { append(t["terms_word"]) }
+                        withLink(
+                            LinkAnnotation.Clickable("terms", links) {
+                                env.graph.platform.openUrl("$SITE/terms")
+                            },
+                        ) { append(t["terms_word"]) }
                         append(" " + t["adult_b"] + " ")
-                        withLink(LinkAnnotation.Clickable("privacy", links) { env.graph.platform.openUrl("$SITE/privacy") }) { append(t["privacy_word"]) }
+                        withLink(
+                            LinkAnnotation.Clickable("privacy", links) {
+                                env.graph.platform.openUrl("$SITE/privacy")
+                            },
+                        ) { append(t["privacy_word"]) }
                         append(".")
                     },
                     CheckLabel,
@@ -334,10 +376,14 @@ fun LoginScreen(env: Env) {
         H1(t["login_title"])
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["email"]) {
-                Input(email, { email = it }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"])
+                Input(email, {
+                    email = it
+                }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"])
             }
             Field(t["password"]) {
-                Input(password, { password = it }, password = true, imeAction = ImeAction.Done, onImeAction = ::submit, label = t["password"])
+                Input(password, {
+                    password = it
+                }, password = true, imeAction = ImeAction.Done, onImeAction = ::submit, label = t["password"])
             }
             if (error.isNotEmpty()) Err(error)
             Btn(t["login_btn"], ::submit, Modifier.fillMaxWidth(), enabled = !busy)
@@ -438,7 +484,11 @@ fun JoinScreen(env: Env, initialCode: String) {
             if (error.isNotEmpty()) Err(error)
         }
     } else {
-        val labels = Strings(env.settings.lang, Pair("", ownerLabel = found.labels?.owner.orEmpty(), puppyLabel = found.labels?.puppy.orEmpty()))
+        val labels =
+            Strings(
+                env.settings.lang,
+                Pair("", ownerLabel = found.labels?.owner.orEmpty(), puppyLabel = found.labels?.puppy.orEmpty()),
+            )
         Screen(
             bottom = {
                 Btn(t[if (signedIn) "accept_short" else "accept"], ::accept, Modifier.fillMaxWidth(), enabled = !busy)
@@ -491,7 +541,9 @@ fun PairScreen(env: Env) {
             run(Route.Invite(fresh = true), "pairs/create", buildJsonObject { put("role", role) })
         }, Modifier.fillMaxWidth(), enabled = !busy)
         Field(t["code_ph"], Modifier.padding(top = 16.dp)) {
-            Input(code, { code = it.uppercase() }, maxLength = 12, capitalization = KeyboardCapitalization.Characters, label = t["code_ph"])
+            Input(code, {
+                code = it.uppercase()
+            }, maxLength = 12, capitalization = KeyboardCapitalization.Characters, label = t["code_ph"])
         }
         Btn(t["join_code"], {
             run(Route.Main(), "pairs/join", buildJsonObject { put("code", cleanCode(code)) })

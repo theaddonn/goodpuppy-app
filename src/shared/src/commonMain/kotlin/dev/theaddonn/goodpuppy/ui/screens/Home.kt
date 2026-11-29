@@ -5,9 +5,9 @@ import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.snapFlingBehavior
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,7 +129,10 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             busy = false
         }) {
             env.graph.engine.act(
-                own = { it is Event.Points && it.entry.puppy == puppy && it.entry.amount == delta && it.entry.reason == why.trim() },
+                own = {
+                    it is Event.Points && it.entry.puppy == puppy && it.entry.amount == delta &&
+                        it.entry.reason == why.trim()
+                },
             ) { api ->
                 api.action(
                     "ledger/add",
@@ -196,7 +199,11 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
 
         PendingRequests(env, data)
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Section(t["tab_shop"])
             Link(t["see_all"], { vm.selectTab("shop") }, padding = 0.dp)
         }
@@ -311,8 +318,7 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     }
 }
 
-private fun pendingText(env: Env, n: Int) =
-    if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
+private fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
 
 /** Redemptions waiting for an owner; the requester may withdraw theirs. */
 @Composable
@@ -369,7 +375,15 @@ fun LedgerLines(env: Env, data: ServerData, entries: List<dev.theaddonn.goodpupp
     Column {
         entries.forEach { entry ->
             Li {
-                val who = if (several) " · " + (data.state.members.firstOrNull { it.id == entry.puppy }?.name ?: "—") else ""
+                val who = if (several) {
+                    " · " + (
+                        data.state.members.firstOrNull {
+                            it.id == entry.puppy
+                        }?.name ?: "—"
+                        )
+                } else {
+                    ""
+                }
                 TitleSmall(entryTitle(entry, t), dayLabel(entry.created, t) + who, Modifier.weight(1f), size = 15)
                 Txt(
                     (if (entry.amount > 0) "+" else "−") + abs(entry.amount),

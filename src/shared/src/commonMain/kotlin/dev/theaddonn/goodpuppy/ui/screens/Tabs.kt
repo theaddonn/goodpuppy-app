@@ -122,8 +122,11 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
 
     fun edit(reward: Reward?) {
         busy = false
-        draft = if (reward == null) Draft()
-        else Draft(reward.id, reward.title, reward.description, reward.cost.toString(), reward.active)
+        draft = if (reward == null) {
+            Draft()
+        } else {
+            Draft(reward.id, reward.title, reward.description, reward.cost.toString(), reward.active)
+        }
     }
 
     Screen(tabs = true) {
@@ -156,9 +159,13 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                                     { redeem(reward) },
                                     sm = true,
                                     enabled = data.isActive && short <= 0,
-                                    content = if (short <= 0) null else { style ->
-                                        Txt(t["missing"] + " ", style)
-                                        Pp(short, style, t.currency)
+                                    content = if (short <= 0) {
+                                        null
+                                    } else {
+                                        { style ->
+                                            Txt(t["missing"] + " ", style)
+                                            Pp(short, style, t.currency)
+                                        }
                                     },
                                 )
                             }
@@ -174,10 +181,28 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         val reward = draft ?: return@Sheet
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["reward_title"]) {
-                Input(reward.title, { draft = reward.copy(title = it) }, maxLength = 80, capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next, label = t["reward_title"])
+                Input(
+                    reward.title,
+                    {
+                        draft = reward.copy(title = it)
+                    },
+                    maxLength = 80,
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next,
+                    label = t["reward_title"],
+                )
             }
             Field(t["reward_desc"]) {
-                Input(reward.description, { draft = reward.copy(description = it) }, maxLength = 300, capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next, label = t["reward_desc"])
+                Input(
+                    reward.description,
+                    {
+                        draft = reward.copy(description = it)
+                    },
+                    maxLength = 300,
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next,
+                    label = t["reward_desc"],
+                )
             }
             Field(t["reward_cost"]) {
                 Input(

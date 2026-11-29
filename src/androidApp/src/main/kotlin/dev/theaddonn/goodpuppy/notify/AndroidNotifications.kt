@@ -27,17 +27,26 @@ class AndroidNotifications(private val context: Context) : NotificationPlatform 
 
     override suspend fun allowed(): Boolean = allowedNow()
 
-    private fun allowedNow(): Boolean =
-        (Build.VERSION.SDK_INT < 33 ||
+    private fun allowedNow(): Boolean = (
+        Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled()
+            PackageManager.PERMISSION_GRANTED
+        ) && manager.areNotificationsEnabled()
 
     // The Approve and Reject labels travel with each notification here.
-    override fun setUp(names: Map<NoteCategory, String>, connectionName: String, approveLabel: String, rejectLabel: String) {
+    override fun setUp(
+        names: Map<NoteCategory, String>,
+        connectionName: String,
+        approveLabel: String,
+        rejectLabel: String,
+    ) {
         val channels = names.map { (category, name) ->
             val importance =
-                if (category == NoteCategory.REQUESTS) NotificationManagerCompat.IMPORTANCE_HIGH
-                else NotificationManagerCompat.IMPORTANCE_DEFAULT
+                if (category == NoteCategory.REQUESTS) {
+                    NotificationManagerCompat.IMPORTANCE_HIGH
+                } else {
+                    NotificationManagerCompat.IMPORTANCE_DEFAULT
+                }
             channel(category.id, name, importance)
         }
         manager.createNotificationChannelsCompat(
@@ -89,7 +98,10 @@ class AndroidNotifications(private val context: Context) : NotificationPlatform 
             .setData("goodpuppy://open/$target".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(
-            context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
@@ -98,7 +110,10 @@ class AndroidNotifications(private val context: Context) : NotificationPlatform 
             // A distinct data URI keeps the PendingIntents of different buttons apart.
             .setData("goodpuppy://decide/$id/$action".toUri())
         val pending = PendingIntent.getBroadcast(
-            context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Action.Builder(R.drawable.ic_paw, label, pending)
             .setAuthenticationRequired(true)

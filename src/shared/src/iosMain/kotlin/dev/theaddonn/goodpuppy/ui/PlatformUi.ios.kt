@@ -47,8 +47,11 @@ private fun nunito(weight: Int) = Font(
 
 actual val Nunito: FontFamily by lazy {
     // Without the file (unit tests, a misbuilt bundle) the system font beats a crash.
-    if (nunitoBytes.isEmpty()) FontFamily.Default
-    else FontFamily(nunito(400), nunito(500), nunito(600), nunito(700), nunito(800))
+    if (nunitoBytes.isEmpty()) {
+        FontFamily.Default
+    } else {
+        FontFamily(nunito(400), nunito(500), nunito(600), nunito(700), nunito(800))
+    }
 }
 
 actual val platformTextStyle: PlatformTextStyle? = null
@@ -58,8 +61,11 @@ actual fun SystemBars(dark: Boolean) {
     SideEffect {
         // The status bar picks its icon color from the window's style.
         val style =
-            if (dark) UIUserInterfaceStyle.UIUserInterfaceStyleDark
-            else UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            if (dark) {
+                UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            } else {
+                UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            }
         UIApplication.sharedApplication.windows.forEach { (it as? UIWindow)?.overrideUserInterfaceStyle = style }
     }
 }

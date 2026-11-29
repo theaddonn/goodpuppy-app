@@ -3,7 +3,6 @@ package dev.theaddonn.goodpuppy.notify
 import dev.theaddonn.goodpuppy.platform.Note
 import dev.theaddonn.goodpuppy.platform.NoteCategory
 import dev.theaddonn.goodpuppy.platform.NotificationPlatform
-import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,6 +18,7 @@ import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNUserNotificationCenter
+import kotlin.coroutines.resume
 
 /** The action ids are the ones the server's `redemptions/decide` takes. */
 internal const val ACTION_APPROVE = "approve"
@@ -59,10 +59,17 @@ internal class IosNotifications(
     }
 
     // iOS has no channels; the categories only carry the buttons and the hidden-preview text.
-    override fun setUp(names: Map<NoteCategory, String>, connectionName: String, approveLabel: String, rejectLabel: String) {
+    override fun setUp(
+        names: Map<NoteCategory, String>,
+        connectionName: String,
+        approveLabel: String,
+        rejectLabel: String,
+    ) {
         val decisions = listOf(
             UNNotificationAction.actionWithIdentifier(
-                ACTION_APPROVE, title = approveLabel, options = UNNotificationActionOptionAuthenticationRequired,
+                ACTION_APPROVE,
+                title = approveLabel,
+                options = UNNotificationActionOptionAuthenticationRequired,
             ),
             UNNotificationAction.actionWithIdentifier(
                 ACTION_REJECT,

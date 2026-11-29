@@ -113,7 +113,10 @@ internal class KeychainStore : KeyValueStore {
     /** A CFDictionary for the duration of [block]. Values are CF constants or Kotlin objects. */
     private fun <T> withDictionary(entries: Map<CFStringRef?, Any?>, block: (CFDictionaryRef?) -> T): T {
         val dictionary = CFDictionaryCreateMutable(
-            null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr,
+            null,
+            0,
+            kCFTypeDictionaryKeyCallBacks.ptr,
+            kCFTypeDictionaryValueCallBacks.ptr,
         )
         try {
             for ((key, value) in entries) {

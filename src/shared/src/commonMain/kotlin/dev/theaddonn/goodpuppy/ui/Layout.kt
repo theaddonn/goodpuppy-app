@@ -1,11 +1,10 @@
 package dev.theaddonn.goodpuppy.ui
 
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -124,7 +124,11 @@ fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifie
                 val active = tab.id == current
                 Txt(
                     tab.label,
-                    font(14, if (active) 800 else 700, if (active) c.ghost else c.sub).copy(textAlign = TextAlign.Center),
+                    font(
+                        14,
+                        if (active) 800 else 700,
+                        if (active) c.ghost else c.sub,
+                    ).copy(textAlign = TextAlign.Center),
                     Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp)

@@ -1,9 +1,5 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
-import dev.theaddonn.goodpuppy.data.parseServerTime
-import kotlin.time.Clock
-import qrcode.raw.ErrorCorrectionLevel
-import qrcode.raw.QRCodeProcessor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.theaddonn.goodpuppy.data.ApiException
 import dev.theaddonn.goodpuppy.data.ROLE_OWNER
+import dev.theaddonn.goodpuppy.data.parseServerTime
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Dots
@@ -45,7 +42,10 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import qrcode.raw.ErrorCorrectionLevel
+import qrcode.raw.QRCodeProcessor
 import kotlin.math.ceil
+import kotlin.time.Clock
 
 /** Whole hours until the invitation lapses; zero or less means it has. */
 private fun hoursLeft(expires: String): Int {
@@ -68,7 +68,14 @@ private fun QrCode(content: String) {
                 row.forEachIndexed { x, dark ->
                     if (dark) {
                         // Slightly oversized so neighbouring modules leave no seams.
-                        drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f))
+                        drawRect(
+                            Color.Black,
+                            Offset((x + quiet) * cell, (y + quiet) * cell),
+                            Size(
+                                cell + 0.5f,
+                                cell + 0.5f,
+                            ),
+                        )
                     }
                 }
             }
@@ -77,8 +84,7 @@ private fun QrCode(content: String) {
 }
 
 @Composable
-private fun CodeText(code: String) =
-    Txt(code, font(22, 800, colors.tx).copy(letterSpacing = 3.sp))
+private fun CodeText(code: String) = Txt(code, font(22, 800, colors.tx).copy(letterSpacing = 3.sp))
 
 @Composable
 private fun SmallText(text: String) = Txt(text, font(13, 400, colors.tx).copy(textAlign = TextAlign.Center))

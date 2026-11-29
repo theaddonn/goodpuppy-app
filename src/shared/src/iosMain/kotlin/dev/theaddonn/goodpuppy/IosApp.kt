@@ -10,13 +10,13 @@ import dev.theaddonn.goodpuppy.notify.NotificationResponses
 import dev.theaddonn.goodpuppy.platform.IosPlatform
 import dev.theaddonn.goodpuppy.ui.AppViewModel
 import dev.theaddonn.goodpuppy.ui.Root
-import kotlin.experimental.ExperimentalNativeApi
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIViewController
 import platform.UserNotifications.UNUserNotificationCenter
+import kotlin.experimental.ExperimentalNativeApi
 
 private const val SITE = "https://goodpuppy.app"
 private const val KEY_PROGRESS = "progress"

@@ -75,7 +75,10 @@ class Realtime(
             var connected = false
             if (prefs.session.value != null) {
                 try {
-                    listen(onConnected = { connected = true; backoff = MIN_BACKOFF }, changes = changes)
+                    listen(onConnected = {
+                        connected = true
+                        backoff = MIN_BACKOFF
+                    }, changes = changes)
                 } catch (e: Exception) {
                     ensureActive()
                 }
@@ -104,10 +107,16 @@ class Realtime(
                 val line = channel.readLine() ?: break
                 when {
                     line.startsWith("event:") -> event = line.substring(6).trim()
+
                     line.startsWith("data:") -> data.append(line.substring(5).trim())
+
                     line.isEmpty() && event.isNotEmpty() -> {
                         if (event == "PB_CONNECT") {
-                            subscribe(GpJson.parseToJsonElement(data.toString()).jsonObject["clientId"]!!.jsonPrimitive.content)
+                            subscribe(
+                                GpJson.parseToJsonElement(
+                                    data.toString(),
+                                ).jsonObject["clientId"]!!.jsonPrimitive.content,
+                            )
                             onConnected()
                         }
                         // Connecting counts as a change: something may have happened while away.

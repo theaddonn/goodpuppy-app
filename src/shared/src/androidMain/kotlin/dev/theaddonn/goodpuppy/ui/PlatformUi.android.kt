@@ -56,6 +56,12 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result.value(it) }
     // Before Android 13 there is no dialog to show.
     return {
-        if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else result.value(false)
+        if (Build.VERSION.SDK_INT >=
+            33
+        ) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            result.value(false)
+        }
     }
 }

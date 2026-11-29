@@ -28,7 +28,8 @@ internal class NotificationResponses(
     private val graph: Graph,
     private val notifications: IosNotifications,
     private val openLink: (String) -> Unit,
-) : NSObject(), UNUserNotificationCenterDelegateProtocol {
+) : NSObject(),
+    UNUserNotificationCenterDelegateProtocol {
 
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,

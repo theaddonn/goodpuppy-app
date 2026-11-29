@@ -1,9 +1,9 @@
 package dev.theaddonn.goodpuppy.data
 
-import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 /** Lenient on purpose: PocketBase records carry many fields we don't need. */
 val GpJson = Json {

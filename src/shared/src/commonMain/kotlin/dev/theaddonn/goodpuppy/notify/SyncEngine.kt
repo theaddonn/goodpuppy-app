@@ -4,12 +4,10 @@ import dev.theaddonn.goodpuppy.data.Api
 import dev.theaddonn.goodpuppy.data.ApiException
 import dev.theaddonn.goodpuppy.data.GpJson
 import dev.theaddonn.goodpuppy.data.Part
-import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.Prefs
+import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.ServerData
-import kotlin.time.Clock
 import kotlinx.atomicfu.locks.reentrantLock
-import kotlinx.atomicfu.locks.withLock as locked
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.withLock as locked
 
 /**
  * The single path to server data. The screens, the background worker and the live connection all

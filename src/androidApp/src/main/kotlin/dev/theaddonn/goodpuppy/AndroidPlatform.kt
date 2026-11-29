@@ -31,6 +31,7 @@ private class Preferences(context: Context) : KeyValueStore {
         // 1.0 stored this one flag as a boolean under another name; don't ask again after the update.
         key == "asked_permission" && !prefs.contains(key) ->
             "true".takeIf { prefs.getBoolean("asked_notification_permission", false) }
+
         else -> prefs.getString(key, null)
     }
 

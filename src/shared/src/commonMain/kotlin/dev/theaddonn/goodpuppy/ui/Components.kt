@@ -32,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -69,22 +69,17 @@ import androidx.compose.ui.window.Popup
 
 /** Like a web button: no ripple, no highlight. */
 @Composable
-fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
-    clickable(
-        interactionSource = remember { MutableInteractionSource() },
-        indication = null,
-        enabled = enabled,
-        role = role,
-        onClick = onClick,
-    )
+fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier = clickable(
+    interactionSource = remember { MutableInteractionSource() },
+    indication = null,
+    enabled = enabled,
+    role = role,
+    onClick = onClick,
+)
 
 @Composable
-fun Txt(
-    text: String,
-    style: TextStyle,
-    modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
-) = BasicText(text, modifier.cssLineBox(style), style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
+    BasicText(text, modifier.cssLineBox(style), style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 /**
  * Compose keeps one line of a block at the font's natural height even when the style asks for a
@@ -114,7 +109,13 @@ fun H1(text: String, modifier: Modifier = Modifier, center: Boolean = false, siz
 
 /** The `<p>` element; [small] is the `.small` class. */
 @Composable
-fun P(text: String, modifier: Modifier = Modifier, center: Boolean = false, small: Boolean = false, color: Color = colors.sub) {
+fun P(
+    text: String,
+    modifier: Modifier = Modifier,
+    center: Boolean = false,
+    small: Boolean = false,
+    color: Color = colors.sub,
+) {
     val (style, m) = font(if (small) 13 else 16, 400, color, 1.45f).centered(center, modifier)
     Txt(text, style, m)
 }
@@ -279,7 +280,13 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt(options.firstOrNull { it.first == selected }?.second.orEmpty(), font(16, 600, c.tx), Modifier.weight(1f))
+            Txt(
+                options.firstOrNull {
+                    it.first == selected
+                }?.second.orEmpty(),
+                font(16, 600, c.tx),
+                Modifier.weight(1f),
+            )
             Canvas(Modifier.size(10.dp, 6.dp)) {
                 val path = Path().apply {
                     moveTo(0f, 0f)
@@ -304,7 +311,10 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                             font(16, if (id == selected) 800 else 600, if (id == selected) c.ghost else c.tx),
                             Modifier
                                 .fillMaxWidth()
-                                .tap { onSelect(id); open = false }
+                                .tap {
+                                    onSelect(id)
+                                    open = false
+                                }
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
                         )
                     }
@@ -374,13 +384,7 @@ fun Cd(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) 
 
 /** Title with a `<small>` line, as found inside `.cd` and `.li`. */
 @Composable
-fun TitleSmall(
-    title: String,
-    small: String,
-    modifier: Modifier = Modifier,
-    size: Int = 16,
-    weight: Int = 700,
-) {
+fun TitleSmall(title: String, small: String, modifier: Modifier = Modifier, size: Int = 16, weight: Int = 700) {
     Column(modifier) {
         Txt(title, font(size, weight, colors.tx))
         if (small.isNotEmpty()) Txt(small, font(13, 600, colors.sub))
@@ -420,7 +424,10 @@ fun Banner(text: String) {
     Txt(
         text,
         font(14, 700, colors.tx, 1.45f),
-        Modifier.fillMaxWidth().background(colors.chip, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().background(
+            colors.chip,
+            RoundedCornerShape(16.dp),
+        ).padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
 
@@ -509,7 +516,16 @@ fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -
         Box(
             Modifier
                 .size(22.dp)
-                .background(if (checked) c.ac else if (c.dark) Color(0xFF3B3B3B) else Color.White, shape)
+                .background(
+                    if (checked) {
+                        c.ac
+                    } else if (c.dark) {
+                        Color(0xFF3B3B3B)
+                    } else {
+                        Color.White
+                    },
+                    shape,
+                )
                 .border(1.dp, if (checked) c.ac else Color(0xFF767676), shape),
         ) {
             if (checked) {

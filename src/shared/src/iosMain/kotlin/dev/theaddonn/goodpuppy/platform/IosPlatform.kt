@@ -45,7 +45,8 @@ internal class IosPlatform(
 
     override fun share(subject: String, text: String): Boolean {
         val presenter = topViewController() ?: return false
-        val sheet = UIActivityViewController(activityItems = listOf(SharedText(subject, text)), applicationActivities = null)
+        val sheet =
+            UIActivityViewController(activityItems = listOf(SharedText(subject, text)), applicationActivities = null)
         // On iPad the sheet is a popover and must be anchored somewhere: the middle, with no arrow.
         sheet.popoverPresentationController?.let { popover ->
             popover.sourceView = presenter.view
@@ -83,7 +84,9 @@ internal class IosPlatform(
 }
 
 /** The shared text, with a subject line for the targets that have one (Mail). */
-private class SharedText(private val subject: String, private val text: String) : NSObject(), UIActivityItemSourceProtocol {
+private class SharedText(private val subject: String, private val text: String) :
+    NSObject(),
+    UIActivityItemSourceProtocol {
     override fun activityViewControllerPlaceholderItem(activityViewController: UIActivityViewController): Any = text
 
     @ObjCSignatureOverride

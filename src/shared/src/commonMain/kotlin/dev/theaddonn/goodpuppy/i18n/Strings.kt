@@ -10,12 +10,11 @@ import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 class Strings(val lang: String, private val pair: Pair? = null) {
     val currency: String get() = pair?.currency?.ifEmpty { null } ?: "PuppyPoints"
 
-    fun role(role: String, plural: Boolean = false): String =
-        if (role == ROLE_OWNER) {
-            label(pair?.ownerLabel, pair?.ownerPlural, plural, "Owner", "Owners")
-        } else {
-            label(pair?.puppyLabel, pair?.puppyPlural, plural, "Puppy", "Puppies")
-        }
+    fun role(role: String, plural: Boolean = false): String = if (role == ROLE_OWNER) {
+        label(pair?.ownerLabel, pair?.ownerPlural, plural, "Owner", "Owners")
+    } else {
+        label(pair?.puppyLabel, pair?.puppyPlural, plural, "Puppy", "Puppies")
+    }
 
     private fun label(one: String?, many: String?, plural: Boolean, defaultOne: String, defaultMany: String): String {
         val a = one.orEmpty().trim()

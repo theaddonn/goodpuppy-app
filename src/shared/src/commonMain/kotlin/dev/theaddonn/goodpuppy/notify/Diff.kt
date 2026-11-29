@@ -33,7 +33,8 @@ sealed interface Event {
 
     /** A request is no longer open. The engine looks up how it ended. */
     data class RequestClosed(val request: Redemption) : Event
-    data class Resolved(val request: Redemption, val status: String, val requesterName: String, val mine: Boolean) : Event
+    data class Resolved(val request: Redemption, val status: String, val requesterName: String, val mine: Boolean) :
+        Event
     data class NewReward(val reward: Reward) : Event
     data class Joined(val member: Member) : Event
     data class Left(val member: Member) : Event
@@ -146,8 +147,11 @@ fun withoutEchoes(events: List<Event>): List<Event> {
     return events.filterNot { event ->
         if (event !is Event.Points || event.entry.type == "manual") return@filterNot false
         val match = told.indexOfFirst {
-            if (event.entry.redemption.isNotEmpty()) it.id == event.entry.redemption
-            else it.cost == -event.entry.amount && it.puppy.ifEmpty { it.requestedBy } == event.entry.puppy
+            if (event.entry.redemption.isNotEmpty()) {
+                it.id == event.entry.redemption
+            } else {
+                it.cost == -event.entry.amount && it.puppy.ifEmpty { it.requestedBy } == event.entry.puppy
+            }
         }
         if (match >= 0) told.removeAt(match)
         match >= 0

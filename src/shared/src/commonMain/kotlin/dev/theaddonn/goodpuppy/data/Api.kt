@@ -13,7 +13,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.content.TextContent
 import io.ktor.http.contentType
-import kotlin.time.Clock
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonElement
@@ -23,6 +22,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 /** The system's own HTTP stack: OkHttp on Android, URLSession on iOS. */
 expect fun httpClient(config: HttpClientConfig<*>.() -> Unit): HttpClient
@@ -103,8 +103,7 @@ class Api(val baseUrl: String, private val prefs: Prefs, userAgent: String) {
         list<Redemption>("redemptions", perPage = 200, sort = "-created", filter = "status = \"requested\"")
 
     /** Requests of any status, to find out how a closed one ended. */
-    suspend fun recentRequests(): List<Redemption> =
-        list<Redemption>("redemptions", perPage = 200, sort = "-created")
+    suspend fun recentRequests(): List<Redemption> = list<Redemption>("redemptions", perPage = 200, sort = "-created")
 
     private suspend inline fun <reified T> list(
         collection: String,

@@ -16,7 +16,15 @@ class MemoryStore : KeyValueStore {
 
     override fun get(key: String): String? = values.value[key]
 
-    override fun set(key: String, value: String?) = values.update { if (value == null) it - key else it + (key to value) }
+    override fun set(key: String, value: String?) = values.update {
+        if (value ==
+            null
+        ) {
+            it - key
+        } else {
+            it + (key to value)
+        }
+    }
 }
 
 /** Remembers what would be on screen. */
@@ -27,7 +35,12 @@ class RecordingNotifications : NotificationPlatform {
 
     override suspend fun allowed() = true
 
-    override fun setUp(names: Map<NoteCategory, String>, connectionName: String, approveLabel: String, rejectLabel: String) = Unit
+    override fun setUp(
+        names: Map<NoteCategory, String>,
+        connectionName: String,
+        approveLabel: String,
+        rejectLabel: String,
+    ) = Unit
 
     override fun post(note: Note) = shown.update { it + (note.tag to note) }
 

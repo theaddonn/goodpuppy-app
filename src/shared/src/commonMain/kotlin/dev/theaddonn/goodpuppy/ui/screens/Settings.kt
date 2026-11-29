@@ -1,8 +1,5 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import dev.theaddonn.goodpuppy.ui.rememberNotificationPermissionRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +48,7 @@ import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.paletteAccent
+import dev.theaddonn.goodpuppy.ui.rememberNotificationPermissionRequest
 import dev.theaddonn.goodpuppy.ui.tap
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -77,7 +77,11 @@ private fun Swatches(env: Env) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Box(Modifier.size(28.dp).background(androidx.compose.ui.graphics.Color(paletteAccent(name)), CircleShape))
+                        Box(
+                            Modifier.size(
+                                28.dp,
+                            ).background(androidx.compose.ui.graphics.Color(paletteAccent(name)), CircleShape),
+                        )
                         Txt(env.t["pal_$name"], font(13, 700, colors.tx))
                     }
                 }
@@ -217,7 +221,10 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 busy = false
                 deleting = true
             }, Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            ) {
                 Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
                 Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
             }
@@ -240,7 +247,19 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Input(currency, { currency = it }, Modifier.weight(1f), maxLength = 20, imeAction = ImeAction.Done, onImeAction = ::saveCurrency, label = t["currency_label"])
+                    Input(
+                        currency,
+                        {
+                            currency = it
+                        },
+                        Modifier.weight(
+                            1f,
+                        ),
+                        maxLength = 20,
+                        imeAction = ImeAction.Done,
+                        onImeAction = ::saveCurrency,
+                        label = t["currency_label"],
+                    )
                     Btn(t["save"], ::saveCurrency, sm = true)
                 }
                 Hint(t["currency_hint"])
@@ -250,12 +269,20 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 Section(t["labels_title"])
                 Hint(t["labels_hint"])
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field(t["label_one"], Modifier.weight(1f)) { Input(ownerOne, { ownerOne = it }, maxLength = 20, placeholder = "Owner") }
-                    Field(t["label_many"], Modifier.weight(1f)) { Input(ownerMany, { ownerMany = it }, maxLength = 20, placeholder = "Owners") }
+                    Field(t["label_one"], Modifier.weight(1f)) {
+                        Input(ownerOne, { ownerOne = it }, maxLength = 20, placeholder = "Owner")
+                    }
+                    Field(t["label_many"], Modifier.weight(1f)) {
+                        Input(ownerMany, { ownerMany = it }, maxLength = 20, placeholder = "Owners")
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field(t["label_one"], Modifier.weight(1f)) { Input(puppyOne, { puppyOne = it }, maxLength = 20, placeholder = "Puppy") }
-                    Field(t["label_many"], Modifier.weight(1f)) { Input(puppyMany, { puppyMany = it }, maxLength = 20, placeholder = "Puppies") }
+                    Field(t["label_one"], Modifier.weight(1f)) {
+                        Input(puppyOne, { puppyOne = it }, maxLength = 20, placeholder = "Puppy")
+                    }
+                    Field(t["label_many"], Modifier.weight(1f)) {
+                        Input(puppyMany, { puppyMany = it }, maxLength = 20, placeholder = "Puppies")
+                    }
                 }
                 Btn(t["save"], ::saveLabels, sm = true)
             }
@@ -281,7 +308,9 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             P(t["delete_hint"])
             Field(t["password"]) {
-                Input(password, { password = it }, password = true, imeAction = ImeAction.Done, onImeAction = ::deleteAccount, label = t["password"])
+                Input(password, {
+                    password = it
+                }, password = true, imeAction = ImeAction.Done, onImeAction = ::deleteAccount, label = t["password"])
             }
             Btn(t["delete_confirm"], ::deleteAccount, Modifier.fillMaxWidth(), enabled = !busy)
         }

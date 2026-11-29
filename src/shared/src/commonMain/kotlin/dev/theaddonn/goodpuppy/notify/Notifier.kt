@@ -51,16 +51,21 @@ class Notifier(private val platform: NotificationPlatform, private val prefs: Pr
                         else -> t(if (gain) "n_other_got" else "n_other_lost", "n" to n, "name" to event.puppyName)
                     }
                     val reason =
-                        if (event.entry.type == "manual") event.entry.reason
-                        else t["redeem"] + ": " + event.entry.reason.removePrefix("Canje: ")
+                        if (event.entry.type == "manual") {
+                            event.entry.reason
+                        } else {
+                            t["redeem"] + ": " + event.entry.reason.removePrefix("Canje: ")
+                        }
                     post("entry:${event.entry.id}", NoteCategory.POINTS, title, reason, OPEN_LEDGER, t)
                 }
 
                 is Event.Requested -> post(
-                    requestTag(event.request.id), NoteCategory.REQUESTS,
+                    requestTag(event.request.id),
+                    NoteCategory.REQUESTS,
                     t("n_request", "name" to event.byName),
                     "${event.request.rewardTitle} · ${t.amount(event.request.cost)}",
-                    OPEN_HOME, t,
+                    OPEN_HOME,
+                    t,
                     decision = Decision(event.request.id, t["approve"], t["reject"]),
                 )
 
@@ -74,33 +79,55 @@ class Notifier(private val platform: NotificationPlatform, private val prefs: Pr
                     // Another owner's decision only needs to clear the request notification.
                     if (event.mine || event.status == "cancelled") {
                         post(
-                            "done:${event.request.id}", NoteCategory.POINTS, title,
+                            "done:${event.request.id}",
+                            NoteCategory.POINTS,
+                            title,
                             "${event.request.rewardTitle} · ${t.amount(event.request.cost)}",
-                            OPEN_HOME, t,
+                            OPEN_HOME,
+                            t,
                         )
                     }
                 }
 
                 is Event.NewReward -> post(
-                    "reward:${event.reward.id}", NoteCategory.SHOP, t["n_new_reward"],
-                    "${event.reward.title} · ${t.amount(event.reward.cost)}", OPEN_SHOP, t,
+                    "reward:${event.reward.id}",
+                    NoteCategory.SHOP,
+                    t["n_new_reward"],
+                    "${event.reward.title} · ${t.amount(event.reward.cost)}",
+                    OPEN_SHOP,
+                    t,
                 )
 
                 is Event.Joined -> post(
-                    "member:${event.member.id}", NoteCategory.GROUP,
-                    t("n_joined", "name" to event.member.name), t.role(event.member.role), OPEN_HOME, t,
+                    "member:${event.member.id}",
+                    NoteCategory.GROUP,
+                    t("n_joined", "name" to event.member.name),
+                    t.role(event.member.role),
+                    OPEN_HOME,
+                    t,
                 )
 
                 is Event.Left -> post(
-                    "member:${event.member.id}", NoteCategory.GROUP,
-                    t("n_left", "name" to event.member.name), "", OPEN_HOME, t,
+                    "member:${event.member.id}",
+                    NoteCategory.GROUP,
+                    t("n_left", "name" to event.member.name),
+                    "",
+                    OPEN_HOME,
+                    t,
                 )
 
                 is Event.RoleChanged ->
                     post("role", NoteCategory.GROUP, t("n_role", "role" to t.role(event.role)), "", OPEN_HOME, t)
 
                 is Event.PausedChanged ->
-                    post("status", NoteCategory.GROUP, t[if (event.paused) "n_paused" else "n_resumed"], "", OPEN_HOME, t)
+                    post(
+                        "status",
+                        NoteCategory.GROUP,
+                        t[if (event.paused) "n_paused" else "n_resumed"],
+                        "",
+                        OPEN_HOME,
+                        t,
+                    )
 
                 Event.RemovedFromGroup -> post("removed", NoteCategory.GROUP, t["n_removed"], "", OPEN_HOME, t)
 
@@ -127,7 +154,11 @@ class Notifier(private val platform: NotificationPlatform, private val prefs: Pr
         decision: Decision? = null,
     ) = platform.post(
         Note(
-            tag, category, title, text, open,
+            tag,
+            category,
+            title,
+            text,
+            open,
             hiddenTitle = t["n_private"],
             accent = paletteAccent(prefs.settings.value.palette),
             decision = decision,

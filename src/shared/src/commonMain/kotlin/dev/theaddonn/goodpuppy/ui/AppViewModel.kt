@@ -4,20 +4,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.savedState
-import androidx.savedstate.SavedState
-import io.ktor.http.Url
+import dev.theaddonn.goodpuppy.Graph
 import dev.theaddonn.goodpuppy.data.ApiException
 import dev.theaddonn.goodpuppy.data.GpJson
 import dev.theaddonn.goodpuppy.data.InviteLabels
 import dev.theaddonn.goodpuppy.data.Inviter
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
-import dev.theaddonn.goodpuppy.Graph
 import dev.theaddonn.goodpuppy.i18n.Strings
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,14 +28,23 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface Route {
     @Serializable data object Splash : Route
+
     @Serializable data class Lang(val next: Route?) : Route
+
     @Serializable data object Welcome : Route
+
     @Serializable data object Profile : Route
+
     @Serializable data object Account : Route
+
     @Serializable data class Join(val code: String) : Route
+
     @Serializable data object PairUp : Route
+
     @Serializable data class Invite(val add: Boolean = false, val fresh: Boolean = false) : Route
+
     @Serializable data object Login : Route
+
     @Serializable data class Main(val tab: String = "home") : Route
 }
 
@@ -121,7 +130,7 @@ class AppViewModel(
         if (tab !in setOf("home", "ledger", "shop", "puppies", "settings")) return
         // "Invite someone" is a page on top of the tabs, so it can be left for one.
         val current = route
-        if (current is Route.Main || current is Route.Invite && current.add) selectTab(tab) else wantedTab = tab
+        if (current is Route.Main || (current is Route.Invite && current.add)) selectTab(tab) else wantedTab = tab
     }
 
     fun takeWantedTab(): String = (wantedTab ?: "home").also { wantedTab = null }
@@ -141,10 +150,10 @@ class AppViewModel(
         val site = url.protocol.name == "https" && url.host == "goodpuppy.app"
         val own = url.protocol.name == "goodpuppy"
         when {
-            site && path.startsWith("/join") || own && url.host == "join" ->
+            (site && path.startsWith("/join")) || (own && url.host == "join") ->
                 openJoin(url.parameters["c"].orEmpty())
 
-            own && url.host == "open" || site && path.startsWith("/app/") ->
+            (own && url.host == "open") || (site && path.startsWith("/app/")) ->
                 openTab(path.trimEnd('/').substringAfterLast('/'))
         }
     }

@@ -9,12 +9,12 @@ import dev.theaddonn.goodpuppy.ui.AppViewModel
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.screens.dayLabel
 import dev.theaddonn.goodpuppy.ui.screens.qrModules
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
 
 class AppTest {
     private val noon = Instant.parse("2026-11-29T12:00:00Z")
@@ -36,8 +36,14 @@ class AppTest {
     @Test
     fun `what version 1 stored on Android is still read`() {
         val old = FakePlatform()
-        old.store.set("settings", """{"lang":"en","langChosen":true,"dark":true,"palette":"menta","instantNotifications":true}""")
-        old.secrets.set("session", """{"token":"t","user":{"id":"u","name":"Alex","avatar_key":"p2","lang":"en"},"refreshedAt":5}""")
+        old.store.set(
+            "settings",
+            """{"lang":"en","langChosen":true,"dark":true,"palette":"menta","instantNotifications":true}""",
+        )
+        old.secrets.set(
+            "session",
+            """{"token":"t","user":{"id":"u","name":"Alex","avatar_key":"p2","lang":"en"},"refreshedAt":5}""",
+        )
         val prefs = Prefs(old.store, old.secrets)
         assertEquals("menta", prefs.settings.value.palette)
         assertTrue(prefs.settings.value.instantNotifications)
@@ -71,7 +77,13 @@ class AppTest {
     @Test
     fun `other links are ignored`() {
         val vm = viewModel()
-        listOf("https://evil.example/join?c=X", "https://goodpuppy.app/terms", "goodpuppy://open/nowhere", "nonsense", "")
+        listOf(
+            "https://evil.example/join?c=X",
+            "https://goodpuppy.app/terms",
+            "goodpuppy://open/nowhere",
+            "nonsense",
+            "",
+        )
             .forEach(vm::openLink)
         assertEquals(Route.Splash, vm.route)
         assertEquals("home", vm.takeWantedTab())

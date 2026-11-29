@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "goodpuppy"
 include(":shared", ":androidApp")
+project(":shared").projectDir = file("src/shared")
+project(":androidApp").projectDir = file("src/androidApp")

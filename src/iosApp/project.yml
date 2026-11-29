@@ -49,7 +49,7 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -e
-          cd "$SRCROOT/.."
+          cd "$SRCROOT/../.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
 
   GoodPuppyUITests:

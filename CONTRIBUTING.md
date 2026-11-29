@@ -9,7 +9,7 @@ the website and looks like it, with every screen in Spanish and English.
 Needs JDK 21 and the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS builds.
 
 ```sh
-./gradlew :androidApp:assembleRelease        # androidApp/build/outputs/apk/release/
+./gradlew :androidApp:assembleRelease        # src/androidApp/build/outputs/apk/release/
 ```
 
 A signed release needs `~/.config/goodpuppy-android/keystore.properties` (`storeFile`, `storePassword`,
@@ -19,7 +19,7 @@ updated, only uninstalled and reinstalled. Without the file the release APK is l
 iOS, on a Mac with Xcode 26.4 and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
 ```sh
-cd iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs Gradle itself
+cd src/iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs Gradle itself
 ```
 
 Linux and Windows can type-check the iOS Kotlin (`./gradlew :shared:compileKotlinIosArm64`) but can't link or
@@ -54,10 +54,11 @@ builds may be pointed elsewhere.
 
 | Path | Contents |
 |---|---|
-| `shared/src/commonMain/` | Nearly everything, see below |
-| `shared/src/androidMain/`, `iosMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
-| `androidApp/` | Activity, notifications, worker, foreground service |
-| `iosApp/` | The Swift entry point and the XcodeGen project |
+| `src/shared/src/commonMain/` | Nearly everything, see below |
+| `src/shared/src/androidMain/`, `iosMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
+| `src/androidApp/` | Activity, notifications, worker, foreground service |
+| `src/iosApp/` | The Swift entry point and the XcodeGen project |
+| `tools/` | The mock server and CI helper scripts |
 
 In `commonMain`:
 
@@ -126,7 +127,7 @@ here*, then *Add link → goodpuppy.app*. On Android 11 and older, Android just 
 **iOS** opens `goodpuppy://join?c=CODE` and `goodpuppy://open/{home,ledger,shop,settings}`, but **not** the site's
 `https` links: there is no per-user switch for those. It would take all three of
 [docs/apple-app-site-association](docs/apple-app-site-association) served by the site (with your Team ID), a paid
-Apple developer account, and the Associated Domains entitlement (commented out in `iosApp/project.yml`).
+Apple developer account, and the Associated Domains entitlement (commented out in `src/iosApp/project.yml`).
 
 ## Known limits
 

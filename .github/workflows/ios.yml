@@ -6,8 +6,7 @@ on:
   push:
     branches: [main, kmp]
     paths:
-      - 'shared/**'
-      - 'iosApp/**'
+      - 'src/**'
       - 'gradle/**'
       - 'gradlew'
       - 'gradle.properties'
@@ -67,7 +66,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ios-gradle-${{ hashFiles('*.gradle.kts', '*/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: ios-gradle-${{ hashFiles('*.gradle.kts', 'src/*/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: ios-gradle-
 
       - name: Restore the Kotlin/Native cache
@@ -107,7 +106,7 @@ jobs:
         if: ${{ !cancelled() && steps.mock.outcome == 'success' }}
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
-          cd iosApp
+          cd src/iosApp
           xcodegen generate 2>&1 | tee "$OUT/logs/xcodegen.log"
 
       - name: Boot a simulator
@@ -133,7 +132,7 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcodebuild build-for-testing \
-            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
+            -project src/iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
             CODE_SIGN_IDENTITY="-" 2>&1 |
             tee "$OUT/logs/xcodebuild-simulator.log" | xcbeautify --preserve-unbeautified
@@ -147,7 +146,7 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcodebuild build \
-            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
+            -project src/iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Debug \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
             CODE_SIGN_IDENTITY="-" 2>&1 |
             tee "$OUT/logs/xcodebuild-app-only.log" | xcbeautify --preserve-unbeautified
@@ -200,7 +199,7 @@ jobs:
           stream=$!
           trap 'kill "$stream" 2>/dev/null || true' EXIT
           xcodebuild test-without-building \
-            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy \
+            -project src/iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd-sim" \
             -only-testing:GoodPuppyUITests -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
@@ -215,7 +214,7 @@ jobs:
         timeout-minutes: 30
         run: |
           xcodebuild build \
-            -project iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Release \
+            -project src/iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" \
             CODE_SIGNING_ALLOWED=NO 2>&1 |
             tee "$OUT/logs/xcodebuild-device.log" | xcbeautify --preserve-unbeautified
@@ -238,8 +237,8 @@ jobs:
         if: ${{ always() }}
         timeout-minutes: 5
         run: |
-          cp -R shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
-          cp -R shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
+          cp -R src/shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
+          cp -R src/shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
           cp "$HOME"/Library/Logs/DiagnosticReports/*.ips "$OUT/crashes/" 2>/dev/null || true
           result="$OUT/GoodPuppy-UITests.xcresult"
           if [ -d "$result" ]; then

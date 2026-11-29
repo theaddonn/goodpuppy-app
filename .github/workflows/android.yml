@@ -48,8 +48,8 @@ jobs:
         if: ${{ always() }}
         run: |
           mkdir -p "$OUT/reports"
-          cp -R shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
-          cp -R shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
+          cp -R src/shared/build/test-results "$OUT/reports/test-results" 2>/dev/null || true
+          cp -R src/shared/build/reports/tests "$OUT/reports/html" 2>/dev/null || true
           python3 -I tools/ci/summarize.py "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7

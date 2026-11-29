@@ -1,0 +1,141 @@
+# Contributing
+
+An unofficial client for [goodpuppy.app](https://goodpuppy.app/app/home), written in Kotlin Multiplatform with
+Compose Multiplatform: one code base, two apps. It signs in with a normal GoodPuppy account, uses the same API as
+the website and looks like it, with every screen in Spanish and English.
+
+## Build
+
+Needs JDK 21 and the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS builds.
+
+```sh
+./gradlew :androidApp:assembleRelease        # androidApp/build/outputs/apk/release/
+```
+
+A signed release needs `~/.config/goodpuppy-android/keystore.properties` (`storeFile`, `storePassword`,
+`keyAlias`, `keyPassword`). **Back up that file and the keystore:** without them an installed app can't be
+updated, only uninstalled and reinstalled. Without the file the release APK is left unsigned.
+
+iOS, on a Mac with Xcode 26.4 and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```sh
+cd iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs Gradle itself
+```
+
+Linux and Windows can type-check the iOS Kotlin (`./gradlew :shared:compileKotlinIosArm64`) but can't link or
+run it; that is what CI is for.
+
+### CI
+
+| Workflow | Runs | Does |
+|---|---|---|
+| `android.yml` | Every push and pull request | Tests against the mock, debug APK |
+| `ios.yml` | Pushes to `main` or `kmp` that touch the app, or by hand | Simulator tests, UI test with screenshots, unsigned `.ipa` |
+
+macOS minutes cost ten times as much as Linux ones on a private repository, so expect the iOS workflow to use a
+noticeable share of a free plan's monthly allowance each time. Both workflows block goodpuppy.app on the runner.
+
+## Testing without touching the real service
+
+The server is a small personal machine, so development runs against a mock
+([tools/mock-server](tools/mock-server/README.md)):
+
+```sh
+python3 -I tools/mock-server/server.py --port 8090
+GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:testAndroidHostTest     # on a Mac also :shared:iosSimulatorArm64Test
+./gradlew :androidApp:installDebug -Pgoodpuppy.baseUrl=http://10.0.2.2:8090 # Android emulator
+```
+
+Without `GP_MOCK_URL` the tests that need a server skip themselves. Add `-Pgoodpuppy.minifyDebug` to check the
+shrunk Android build. A debug iOS build takes the server from the `GP_BASE_URL` environment variable. Only debug
+builds may be pointed elsewhere.
+
+## How it's put together
+
+| Path | Contents |
+|---|---|
+| `shared/src/commonMain/` | Nearly everything, see below |
+| `shared/src/androidMain/`, `iosMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
+| `androidApp/` | Activity, notifications, worker, foreground service |
+| `iosApp/` | The Swift entry point and the XcodeGen project |
+
+In `commonMain`:
+
+| Package | Contents |
+|---|---|
+| `data/` | API client (Ktor), models, session storage, realtime stream |
+| `notify/` | One sync path for the whole app, the diff that decides what is news, what each notification says |
+| `ui/` | Theme (the site's CSS variables), components (its CSS classes) and screens (its routes) |
+| `i18n/` | The site's strings, plus the few the app adds |
+| `platform/` | The interface each system implements |
+
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+`type(optional scope): summary`, for example `fix(notify): retry a failed status lookup`.
+
+| Type | For |
+|---|---|
+| `feat` | Something new for the user |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `refactor` | Restructuring without a change in behaviour |
+| `test` | Tests only |
+| `build` | Gradle, dependencies, signing |
+| `ci` | GitHub Actions workflows |
+| `chore` | Anything else |
+
+Mark a breaking change with `!` after the type, as in `feat!: …`.
+
+## Notifications
+
+| You hear about | Who |
+|---|---|
+| A redemption to approve, with **Approve** / **Reject** buttons | Owners |
+| Your redemption being approved or rejected | Puppies |
+| A puppy cancelling a request | Owners |
+| Points added or removed | The puppy, and other Owners |
+| A new reward in the shop | Puppies |
+| Someone joining or leaving, role changes, pause and resume | Everyone |
+
+The website has no push service, so the phone has to find out by itself, and the two systems allow different things:
+
+| | Android | iOS |
+|---|---|---|
+| In the background | A check about every 15 minutes (later in battery saver) | A check **when iOS decides to**: often hours apart, and never after you swipe the app away in the app switcher |
+| Instant notifications | Optional (Settings): a foreground service holds the realtime stream, with a permanent silent notification. Uses more battery; some phone makers kill it | Not possible |
+| Approve / Reject | Buttons on the notification | Long-press the notification |
+| Choosing what to hear about | Per kind, in Android's settings | All or nothing, in iOS's settings |
+
+Timely notifications on iOS would need Apple's push service and a server that sends through it, which neither
+the site nor this app has.
+
+While the app is open, it updates live either way.
+
+Things you do in the app don't notify you. Things you do on the website with the same account can.
+
+## Links to the site
+
+**Android** claims the site's pages (`/join?c=…`, `/app/…`, sign-in and so on; not terms and privacy). Since
+Android 12 a link goes straight to an app only if the website vouches for it, so **opening links with no setup
+needs one file on the site**: the author has to serve [docs/assetlinks.json](docs/assetlinks.json) at
+`https://goodpuppy.app/.well-known/assetlinks.json`, as `application/json` and without redirects. The fingerprint
+in it belongs to the release signing key. Until then each phone allows it once: *Settings → Open GoodPuppy links
+here*, then *Add link → goodpuppy.app*. On Android 11 and older, Android just asks which app to use.
+
+**iOS** opens `goodpuppy://join?c=CODE` and `goodpuppy://open/{home,ledger,shop,settings}`, but **not** the site's
+`https` links: there is no per-user switch for those. It would take all three of
+[docs/apple-app-site-association](docs/apple-app-site-association) served by the site (with your Team ID), a paid
+Apple developer account, and the Associated Domains entitlement (commented out in `iosApp/project.yml`).
+
+## Known limits
+
+- The API is undocumented and was read from the website's JavaScript. Against the real server, sign-in, token
+  refresh, home, ledger, shop, settings and the realtime stream (including reconnecting) were checked **read-only,
+  as a Puppy**. Everything that changes data, and the shape of a redemption or reward record, was only tested against
+  the mock. A site update can break the app.
+- The site's proxy cuts an idle realtime stream after about two minutes; the app reconnects and re-reads.
+- On Android, only tried on an emulator. In particular, how quickly instant notifications arrive while a real
+  phone sleeps is unmeasured.
+- Terms and privacy policy open in the browser, so they are always the current ones.
+- The session token is stored in app-private storage and excluded from backups.

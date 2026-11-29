@@ -1,0 +1,82 @@
+# Generate the Xcode project with `xcodegen generate` (in this directory). The .xcodeproj is not kept.
+name: GoodPuppy
+
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "2"
+    SWIFT_VERSION: "5.0"
+    # The script phase runs Gradle, which reads and writes outside what the sandbox allows.
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    # The shared framework is built for Apple silicon only.
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+
+targets:
+  GoodPuppy:
+    type: application
+    platform: iOS
+    sources:
+      - path: GoodPuppy
+      # The one copy of the font is the Android resource.
+      - path: ../shared/src/androidMain/res/font/nunito.ttf
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: GoodPuppy
+        PRODUCT_BUNDLE_IDENTIFIER: dev.theaddonn.goodpuppy
+        INFOPLIST_FILE: GoodPuppy/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - Shared
+    # Universal links. Off by default: the entitlement needs a paid developer account, and the site
+    # has to serve docs/apple-app-site-association first. To turn them on, uncomment:
+    # entitlements: { path: GoodPuppy/GoodPuppy.entitlements, properties: { com.apple.developer.associated-domains: ["applinks:goodpuppy.app"] } }
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+
+  GoodPuppyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: GoodPuppy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.theaddonn.goodpuppy.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: GoodPuppy
+
+schemes:
+  GoodPuppy:
+    build:
+      targets:
+        GoodPuppy: all
+        GoodPuppyUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - GoodPuppyUITests
+    archive:
+      config: Release

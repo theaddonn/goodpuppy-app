@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "goodpuppy-android"
-include(":app")
+rootProject.name = "goodpuppy"
+include(":shared", ":androidApp")

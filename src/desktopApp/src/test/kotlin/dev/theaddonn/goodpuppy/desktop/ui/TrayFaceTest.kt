@@ -74,9 +74,9 @@ class TrayArtTest {
 
     @Test
     fun `the number is cut out of the paw, and every digit differently`() {
-        // The middle of the pad, which every centred 0 leaves open and an empty paw fills.
-        assertTrue(glyph(null, 33.0).contains(16.5, 22.0))
-        assertFalse(glyph(8, 33.0).contains(16.5, 22.5))
+        // The middle of the pad, where a centred 8 has its waist and an empty paw is solid.
+        assertTrue(glyph(null, 33.0).contains(16.5, 23.5))
+        assertFalse(glyph(8, 33.0).contains(16.5, 23.5))
         val drawings = (0..9).map(::symbolicSvg) + symbolicSvg(1000) + symbolicSvg(-1) + symbolicSvg(null)
         assertEquals(drawings.size, drawings.toSet().size)
     }

@@ -11,16 +11,50 @@ import java.awt.geom.RoundRectangle2D
 import kotlin.math.floor
 
 /*
- * The tray icon's mark: a paw with the number cut out of its pad. Everything is drawn on a grid of
- * 33 units, the pixels of a 22 point icon on a screen scaled by 1.5, with the digits' edges on whole
- * ones. The digits are our own, because no font stays readable this small inside a shape.
+ * The tray icon's mark: a dog's paw, its outer toes set lower than the inner two. With points to
+ * show, the pad grows to fill the icon and the number is cut out of it. Everything is drawn on a grid
+ * of 33 units, the pixels of a 22 point icon on a screen scaled by 1.5, with the digits' edges on
+ * whole ones. The digits are our own, because no font stays readable this small inside a shape.
  */
 
 private const val GRID = 33.0
+private const val MIDDLE = GRID / 2
 
-/** Where the digits begin, and how tall they all are. */
-private const val TOP = 16.0
-private const val TALL = 13.0
+/** The digits' size and pen. A pen much heavier than this closes the holes of an 8. */
+private class Type(val top: Double, val tall: Double, val width: Double, val gap: Double, val stroke: Double)
+
+/** Up to two characters are wide and bold; three are narrower, lighter and a little shorter. */
+private val SHORT = Type(top = 18.0, tall = 12.0, width = 9.0, gap = 2.0, stroke = 3.0)
+private val LONG = Type(top = 19.0, tall = 11.0, width = 7.0, gap = 2.0, stroke = 2.4)
+
+/** An oval tilted outwards, [out] from the middle on both sides. */
+private class Toes(val out: Double, val y: Double, val width: Double, val height: Double, val degrees: Double)
+
+/** A pad, as the curves of its right half from the top middle to the bottom middle, and its toes. */
+private class Paw(val top: Double, val half: List<DoubleArray>, val toes: List<Toes>)
+
+private val EMPTY = Paw(
+    top = 14.5,
+    half = listOf(
+        doubleArrayOf(22.1, 14.5, 24.5, 19.7, 26.25, 21.4),
+        doubleArrayOf(27.4, 23.7, 28.0, 24.5, 28.0, 26.0),
+        doubleArrayOf(28.0, 30.3, 25.1, 31.5, 22.25, 31.5),
+        doubleArrayOf(19.4, 31.5, 18.8, 29.5, MIDDLE, 29.5),
+    ),
+    toes = listOf(Toes(4.8, 6.6, 6.8, 9.4, 8.0), Toes(12.4, 14.6, 6.4, 8.6, 28.0)),
+)
+
+private val NUMBERED = Paw(
+    top = 10.0,
+    half = listOf(
+        doubleArrayOf(22.5, 10.0, 25.0, 14.0, 28.0, 15.8),
+        doubleArrayOf(31.5, 18.0, 32.8, 20.5, 32.8, 25.5),
+        doubleArrayOf(32.8, 30.8, 30.0, 33.0, 26.5, 33.0),
+        doubleArrayOf(23.5, 33.0, 22.8, 31.6, 21.2, 31.6),
+        doubleArrayOf(19.6, 31.6, 19.0, 32.8, MIDDLE, 32.8),
+    ),
+    toes = listOf(Toes(4.7, 4.6, 6.4, 8.6, 8.0), Toes(12.7, 11.4, 5.8, 8.0, 28.0)),
+)
 
 /** At most three characters: more can't be read in a tray. The menu has the exact number. */
 fun shortPoints(points: Int): String = when {
@@ -32,49 +66,46 @@ fun shortPoints(points: Int): String = when {
 
 /** The paw with the number of [points] in it, or empty without one, in a square of [side]. */
 fun glyph(points: Int?, side: Double): Shape {
-    val paw = Area(pad())
-    if (points != null) paw.subtract(number(shortPoints(points)))
-    paw.add(toe(11.5, 4.5, 6.2, 7.6, -6.0))
-    paw.add(toe(21.5, 4.5, 6.2, 7.6, 6.0))
-    paw.add(toe(3.8, 8.4, 5.2, 6.4, -26.0))
-    paw.add(toe(29.2, 8.4, 5.2, 6.4, 26.0))
-    return AffineTransform.getScaleInstance(side / GRID, side / GRID).createTransformedShape(paw)
-}
-
-/** As wide as the icon and nearly flat sided, to hold three digits, with a notch below. */
-private fun pad(): Shape = Path2D.Double().apply {
-    moveTo(16.5, 11.0)
-    curveTo(21.5, 11.0, 23.5, 12.8, 27.0, 13.2)
-    curveTo(30.5, 13.6, 32.0, 16.0, 32.0, 19.5)
-    lineTo(32.0, 27.0)
-    curveTo(32.0, 30.5, 30.0, 32.5, 26.0, 32.5)
-    curveTo(22.0, 32.5, 19.5, 30.8, 16.5, 30.8)
-    curveTo(13.5, 30.8, 11.0, 32.5, 7.0, 32.5)
-    curveTo(3.0, 32.5, 1.0, 30.5, 1.0, 27.0)
-    lineTo(1.0, 19.5)
-    curveTo(1.0, 16.0, 2.5, 13.6, 6.0, 13.2)
-    curveTo(9.5, 12.8, 11.5, 11.0, 16.5, 11.0)
-    closePath()
-}
-
-private fun toe(x: Double, y: Double, width: Double, height: Double, degrees: Double) =
-    Area(Ellipse2D.Double(x - width / 2, y - height / 2, width, height)).apply {
-        transform(AffineTransform.getRotateInstance(Math.toRadians(degrees), x, y))
+    val paw = if (points == null) EMPTY else NUMBERED
+    val mark = pad(paw)
+    if (points != null) mark.subtract(number(shortPoints(points)))
+    for (toes in paw.toes) {
+        mark.add(oval(toes, -1))
+        mark.add(oval(toes, 1))
     }
+    return AffineTransform.getScaleInstance(side / GRID, side / GRID).createTransformedShape(mark)
+}
 
-/**
- * Up to two characters are wide and bold; three are a little narrower and lighter, and just as tall. A
- * heavier pen than this closes the holes of an 8.
- */
+private fun pad(paw: Paw): Area {
+    val path = Path2D.Double()
+    path.moveTo(MIDDLE, paw.top)
+    for (c in paw.half) path.curveTo(c[0], c[1], c[2], c[3], c[4], c[5])
+    // Back up the left side: the same curves mirrored, last first.
+    for (i in paw.half.indices.reversed()) {
+        val c = paw.half[i]
+        val x = if (i == 0) MIDDLE else paw.half[i - 1][4]
+        val y = if (i == 0) paw.top else paw.half[i - 1][5]
+        path.curveTo(GRID - c[2], c[3], GRID - c[0], c[1], GRID - x, y)
+    }
+    path.closePath()
+    return Area(path)
+}
+
+/** One of a pair of toes: the left one for a [side] of -1, the right one for 1. */
+private fun oval(toes: Toes, side: Int): Area {
+    val x = MIDDLE + side * toes.out
+    return Area(Ellipse2D.Double(x - toes.width / 2, toes.y - toes.height / 2, toes.width, toes.height)).apply {
+        transform(AffineTransform.getRotateInstance(Math.toRadians(side * toes.degrees), x, toes.y))
+    }
+}
+
 private fun number(text: String): Area {
-    val width = if (text.length < 3) 9.0 else 8.0
-    val stroke = if (text.length < 3) 3.0 else 2.5
-    val gap = if (text.length < 3) 2.0 else 1.5
-    var x = floor((GRID - text.length * width - (text.length - 1) * gap) / 2)
+    val type = if (text.length < 3) SHORT else LONG
+    var x = floor((GRID - text.length * type.width - (text.length - 1) * type.gap) / 2)
     val number = Area()
     for (character in text) {
-        number.add(digit(character, x, width, stroke))
-        x += width + gap
+        number.add(digit(character, x, type))
+        x += type.width + type.gap
     }
     return number
 }
@@ -82,19 +113,23 @@ private fun number(text: String): Area {
 /** The nearest place for the middle of a [stroke] that puts its leading edge on a whole unit. */
 private fun snap(middle: Double, stroke: Double) = floor(middle - stroke / 2 + 0.5) + stroke / 2
 
-/** One character, filling a box from [x] that is [width] wide, drawn with a pen [stroke] thick. */
-private fun digit(character: Char, x: Double, width: Double, stroke: Double): Area {
+/** One character, filling a box of [type]'s size from [x]. */
+private fun digit(character: Char, x: Double, type: Type): Area {
+    val top = type.top
+    val tall = type.tall
+    val width = type.width
+    val stroke = type.stroke
     // The middles of the outermost strokes.
     val l = x + stroke / 2
     val r = x + width - stroke / 2
-    val t = TOP + stroke / 2
-    val b = TOP + TALL - stroke / 2
-    val mid = snap(TOP + TALL * 0.48, stroke)
+    val t = top + stroke / 2
+    val b = top + tall - stroke / 2
+    val mid = snap(top + tall * 0.48, stroke)
     // The radius of a corner.
     val k = (r - l) / 2
-    val box = Rectangle2D.Double(x, TOP, width, TALL)
+    val box = Rectangle2D.Double(x, top, width, tall)
     if (character == '9') {
-        return digit('6', x, width, stroke).apply {
+        return digit('6', x, type).apply {
             transform(AffineTransform.getQuadrantRotateInstance(2, box.centerX, box.centerY))
         }
     }
@@ -104,9 +139,9 @@ private fun digit(character: Char, x: Double, width: Double, stroke: Double): Ar
 
         '1' -> {
             val stem = snap(x + width * 0.62, stroke)
-            p.moveTo(x + width * 0.18, t + TALL * 0.2)
+            p.moveTo(x + width * 0.18, t + tall * 0.2)
             p.lineTo(stem, t)
-            p.lineTo(stem, TOP + TALL)
+            p.lineTo(stem, top + tall)
         }
 
         '2' -> {
@@ -133,9 +168,9 @@ private fun digit(character: Char, x: Double, width: Double, stroke: Double): Ar
         }
 
         '4' -> {
-            val bar = snap(TOP + TALL * 0.76, stroke)
+            val bar = snap(top + tall * 0.76, stroke)
             val stem = snap(x + width - stroke / 2 - width * 0.08, stroke)
-            p.moveTo(stem, TOP + TALL)
+            p.moveTo(stem, top + tall)
             p.lineTo(stem, t)
             p.lineTo(l, bar)
             p.lineTo(x + width, bar)
@@ -168,7 +203,7 @@ private fun digit(character: Char, x: Double, width: Double, stroke: Double): Ar
         '7' -> {
             p.moveTo(x, t)
             p.lineTo(r, t)
-            p.lineTo(x + width * 0.4, TOP + TALL)
+            p.lineTo(x + width * 0.4, top + tall)
         }
 
         '8' -> {
@@ -177,11 +212,11 @@ private fun digit(character: Char, x: Double, width: Double, stroke: Double): Ar
         }
 
         'k' -> {
-            p.moveTo(l, TOP)
-            p.lineTo(l, TOP + TALL)
-            p.moveTo(r, TOP + TALL * 0.36)
-            p.lineTo(l, TOP + TALL * 0.68)
-            p.moveTo(l + (r - l) * 0.38, TOP + TALL * 0.58)
+            p.moveTo(l, top)
+            p.lineTo(l, top + tall)
+            p.moveTo(r, top + tall * 0.36)
+            p.lineTo(l, top + tall * 0.68)
+            p.moveTo(l + (r - l) * 0.38, top + tall * 0.58)
             p.lineTo(r, b + stroke / 2)
         }
 

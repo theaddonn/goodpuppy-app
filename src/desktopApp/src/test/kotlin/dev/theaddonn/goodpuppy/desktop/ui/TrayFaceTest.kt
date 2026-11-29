@@ -13,6 +13,7 @@ import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -69,6 +70,15 @@ class TrayArtTest {
             assertTrue(bounds.width > 0 && bounds.height > 0, "$points draws nothing")
             assertTrue(bounds.minX >= 0 && bounds.minY >= 0 && bounds.maxX <= 22 && bounds.maxY <= 22, "$points")
         }
+    }
+
+    @Test
+    fun `the number is cut out of the paw, and every digit differently`() {
+        // The middle of the pad, which every centred 0 leaves open and an empty paw fills.
+        assertTrue(glyph(null, 33.0).contains(16.5, 22.0))
+        assertFalse(glyph(8, 33.0).contains(16.5, 22.5))
+        val drawings = (0..9).map(::symbolicSvg) + symbolicSvg(1000) + symbolicSvg(-1) + symbolicSvg(null)
+        assertEquals(drawings.size, drawings.toSet().size)
     }
 
     @Test

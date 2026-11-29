@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The splash screen shows the very paw the launch animation starts with. -->
+    <style name="Theme.GoodPuppy" parent="Base.GoodPuppy">
+        <item name="android:windowSplashScreenBackground">@color/window_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_paw</item>
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
+    </style>
+
+    <!-- For someone who chose light or dark in the app: see MainActivity. -->
+    <style name="Theme.GoodPuppy.Light">
+        <item name="android:windowSplashScreenBackground">#FFF6EC</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_paw_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Theme.GoodPuppy.Dark">
+        <item name="android:windowSplashScreenBackground">#231A1E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_paw_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

@@ -591,18 +591,21 @@ fun Paw(size: Dp, color: Color = Color(0xFF3B2A2A), modifier: Modifier = Modifie
     }
 }
 
+/** The paw's share of an avatar: 40 units of paw centred in a 64 unit square. */
+const val AVATAR_PAW = 40f / 64f
+
+fun avatarDisc(key: String?): Color = when (key) {
+    "p2" -> Color(0xFFFFD59E)
+    "p3" -> Color(0xFFB8E0D2)
+    "p4" -> Color(0xFFC9C1F0)
+    else -> Color(0xFFFFB3C1)
+}
+
 /** The website's four avatars: the paw on a colored disc. */
 @Composable
 fun Avatar(key: String?, size: Dp, modifier: Modifier = Modifier) {
-    val disc = when (key) {
-        "p2" -> Color(0xFFFFD59E)
-        "p3" -> Color(0xFFB8E0D2)
-        "p4" -> Color(0xFFC9C1F0)
-        else -> Color(0xFFFFB3C1)
-    }
-    Box(modifier.size(size).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
-        // 40 units of paw centred in a 64 unit square.
-        Paw(size * (40f / 64f))
+    Box(modifier.size(size).clip(CircleShape).background(avatarDisc(key)), contentAlignment = Alignment.Center) {
+        Paw(size * AVATAR_PAW)
     }
 }
 

@@ -19,15 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -70,9 +73,11 @@ import dev.theaddonn.goodpuppy.ui.HomeSkeleton
 import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
+import dev.theaddonn.goodpuppy.ui.LocalLaunch
 import dev.theaddonn.goodpuppy.ui.LocalMotion
 import dev.theaddonn.goodpuppy.ui.Onboarding
 import dev.theaddonn.goodpuppy.ui.P
+import dev.theaddonn.goodpuppy.ui.PAW_INK
 import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Paw
 import dev.theaddonn.goodpuppy.ui.PressFeedback
@@ -83,9 +88,11 @@ import dev.theaddonn.goodpuppy.ui.amount
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.pageTransition
+import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
 import dev.theaddonn.goodpuppy.ui.windowClass
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -98,12 +105,17 @@ private val AVATARS = listOf("p1", "p2", "p3", "p4")
 fun cleanCode(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
 
 @Composable
-private fun Hero(size: Dp, top: Dp, content: @Composable () -> Unit) {
+private fun Hero(size: Dp, top: Dp, paw: Dp? = null, content: @Composable () -> Unit) {
+    // The paw from the splash screen lands here, if there is one on its way. Nothing else pops in then.
+    val landing = if (paw != null) Modifier.pawLanding(colors.pk, paw / size) else Modifier
+    val launch = LocalLaunch.current
+    val greeted = remember { launch != null }
+    val pop = if (greeted) Modifier else Modifier.popIn(0.6f, bounce = true)
     // The frame of a wide window already keeps it off the top.
     val above = if (windowClass().wide) 0.dp else top
     Box(Modifier.fillMaxWidth().padding(top = above), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.popIn(0.6f, bounce = true).size(size).clip(CircleShape).background(colors.pk),
+            landing.then(pop).size(size).clip(CircleShape).background(colors.pk),
             contentAlignment = Alignment.Center,
         ) {
             content()
@@ -128,11 +140,19 @@ fun SplashScreen(env: Env) {
     var offline by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
 
+    val launch = LocalLaunch.current
+
     PageEffect(attempt) {
         offline = false
         val vm = env.vm
-        if (!env.graph.prefs.settings.value.langChosen) return@PageEffect vm.replace(Route.Lang(null))
-        if (env.graph.prefs.session.value == null) return@PageEffect vm.replace(Route.Welcome)
+
+        // Behind the launch animation, the next page waits until the paw has come down.
+        suspend fun go(next: () -> Route) {
+            if (launch != null) snapshotFlow { launch.rested || !vm.launching }.first { it }
+            vm.replace(next())
+        }
+        if (!env.graph.prefs.settings.value.langChosen) return@PageEffect go { Route.Lang(null) }
+        if (env.graph.prefs.session.value == null) return@PageEffect go { Route.Welcome }
         try {
             val engine = env.graph.engine
             suspend fun read(): GpState {
@@ -143,31 +163,37 @@ fun SplashScreen(env: Env) {
                 withTimeoutOrNull(PATIENCE) { read() } ?: run {
                     // Too slow to wait for with a copy at hand. The tabs go on asking.
                     if (engine.restore(unreachable = false)) {
-                        return@PageEffect vm.replace(Route.Main(vm.takeWantedTab()))
+                        return@PageEffect go { Route.Main(vm.takeWantedTab()) }
                     }
                     read()
                 }
             } else {
                 read()
             }
-            vm.replace(
+            go {
                 when {
                     state.pair == null -> Route.PairUp
                     state.pair.status == "pending" -> Route.Invite()
                     else -> Route.Main(vm.takeWantedTab())
-                },
-            )
+                }
+            }
         } catch (e: dev.theaddonn.goodpuppy.data.ApiException) {
             if (e.status in listOf(401, 403, 404)) {
                 env.graph.signOut()
-                vm.replace(Route.Welcome)
+                go { Route.Welcome }
             } else if (env.graph.engine.restore(unreachable = e.status == 0)) {
-                vm.replace(Route.Main(vm.takeWantedTab()))
+                go { Route.Main(vm.takeWantedTab()) }
             } else {
                 offline = true
             }
         }
     }
+
+    // The launch animation waits for a page; this one is all there will be.
+    SideEffect { launch?.stuck = offline }
+
+    // Nothing to put together while the launch animation covers it all.
+    if (launch != null && !offline && !launch.givenUp) return
 
     // Someone signed in is on the way to their home page: show its shape meanwhile.
     if (!offline && env.user != null && env.settings.langChosen) {
@@ -186,12 +212,15 @@ fun SplashScreen(env: Env) {
         null
     }
 
+    val ink = if (colors.dark) colors.tx else PAW_INK
     Screen(centered = true) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // With nothing to show but this page, the launch animation ends in its paw.
+            val landing = if (offline) Modifier.pawLanding(Color.Transparent, 1f, ink) else Modifier
             Paw(
                 64.dp,
-                colors.tx.takeIf { colors.dark } ?: androidx.compose.ui.graphics.Color(0xFF3B2A2A),
-                Modifier.graphicsLayer {
+                ink,
+                landing.graphicsLayer {
                     scaleX = breath?.value ?: 1f
                     scaleY = scaleX
                 },
@@ -224,7 +253,7 @@ fun LangScreen(env: Env, next: Route?) {
             P(t["lang_later"], center = true, small = true)
         },
     ) {
-        Hero(96.dp, 28.dp) { Paw(56.dp) }
+        Hero(96.dp, 28.dp, paw = 56.dp) { Paw(56.dp) }
         H1(t["lang_title"], center = true)
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (phone != null) {
@@ -275,7 +304,7 @@ fun WelcomeScreen(env: Env) {
             }
         },
     ) {
-        Hero(176.dp, 40.dp) { Paw(96.dp) }
+        Hero(176.dp, 40.dp, paw = 96.dp) { Paw(96.dp) }
         H1(t["welcome_title"], Modifier.padding(top = 16.dp), center = true)
         P(t["welcome_sub"], center = true)
     }

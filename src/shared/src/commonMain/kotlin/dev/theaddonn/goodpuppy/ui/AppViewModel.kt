@@ -90,6 +90,10 @@ class AppViewModel(
     /** Whether the loss of the connection has been said and not yet taken back. */
     var saidOffline = false
 
+    /** True from a cold start until its animation is over, which a link to somewhere does without. */
+    var launching by mutableStateOf(false)
+        private set
+
     /** Where to land once the splash screen has checked the session. */
     private var wantedTab: String? = null
 
@@ -97,6 +101,7 @@ class AppViewModel(
         // The system may kill the app while someone is off reading the terms or fetching a password.
         restore(saved.get<SavedState>(KEY_PROGRESS)?.read { getStringOrNull(KEY_PROGRESS) } ?: earlier)
         saved.setSavedStateProvider(KEY_PROGRESS) { savedState { putString(KEY_PROGRESS, progress()) } }
+        launching = route == Route.Splash
     }
 
     /** Where someone is in signing up, to be handed back to the next run. Holds no password. */
@@ -151,11 +156,18 @@ class AppViewModel(
         // "Invite someone" is a page on top of the tabs, so it can be left for one.
         val current = route
         if (current is Route.Main || (current is Route.Invite && current.add)) selectTab(tab) else wantedTab = tab
+        // Someone on their way to a place, from a notification say, isn't there to be welcomed.
+        launched()
     }
 
     fun takeWantedTab(): String = (wantedTab ?: "home").also { wantedTab = null }
 
+    fun launched() {
+        launching = false
+    }
+
     fun openJoin(code: String) {
+        launched()
         reset(Route.Splash)
         replace(Route.Join(code))
     }

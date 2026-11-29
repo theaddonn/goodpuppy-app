@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="window_bg">#FFF6EC</color>
+    <color name="splash_paw">#3B2A2A</color>
     <color name="icon_bg">#FFB3C1</color>
-    <style name="Theme.GoodPuppy" parent="android:Theme.Material.Light.NoActionBar">
+
+    <!-- Night has its own Base; what it doesn't change is set on Theme.GoodPuppy, or here by name. -->
+    <style name="Base.GoodPuppy" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:colorAccent">#C2385F</item>
+        <!-- Without this the status bar is white on cream until the app has drawn. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
+
+    <style name="Theme.GoodPuppy" parent="Base.GoodPuppy" />
 </resources>

@@ -1,0 +1,520 @@
+package dev.theaddonn.goodpuppy.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+
+/** Like a web button: no ripple, no highlight. */
+@Composable
+fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
+    clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        enabled = enabled,
+        role = role,
+        onClick = onClick,
+    )
+
+@Composable
+fun Txt(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) = BasicText(text, modifier.cssLineBox(style), style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+/**
+ * Compose keeps one line of a block at the font's natural height even when the style asks for a
+ * tighter `line-height`. CSS doesn't, so trim the difference off the block, evenly.
+ */
+private fun Modifier.cssLineBox(style: TextStyle): Modifier {
+    val excess = style.fontSize.value * NATURAL_LINE - style.lineHeight.value
+    if (excess <= 0.5f) return this
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val trim = excess.sp.roundToPx()
+        layout(placeable.width, (placeable.height - trim).coerceAtLeast(0)) { placeable.place(0, -trim / 2) }
+    }
+}
+
+@Composable
+fun Txt(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier) = BasicText(text, modifier, style)
+
+private fun TextStyle.centered(center: Boolean, modifier: Modifier): kotlin.Pair<TextStyle, Modifier> =
+    if (center) copy(textAlign = TextAlign.Center) to modifier.fillMaxWidth() else this to modifier
+
+@Composable
+fun H1(text: String, modifier: Modifier = Modifier, center: Boolean = false, size: Int = 30) {
+    val (style, m) = font(size, 800, colors.tx, 1.15f).centered(center, modifier)
+    Txt(text, style, m.semantics { heading() })
+}
+
+/** The `<p>` element; [small] is the `.small` class. */
+@Composable
+fun P(text: String, modifier: Modifier = Modifier, center: Boolean = false, small: Boolean = false, color: Color = colors.sub) {
+    val (style, m) = font(if (small) 13 else 16, 400, color, 1.45f).centered(center, modifier)
+    Txt(text, style, m)
+}
+
+@Composable
+fun Section(text: String, modifier: Modifier = Modifier) =
+    Txt(text, font(17, 800, colors.tx), modifier.padding(top = 4.dp).semantics { heading() })
+
+@Composable
+fun Err(text: String) = Txt(text, font(14, 700, colors.dn))
+
+@Composable
+fun Btn(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ghost: Boolean = false,
+    sm: Boolean = false,
+    enabled: Boolean = true,
+    description: String? = null,
+    content: (@Composable RowScope.(TextStyle) -> Unit)? = null,
+) {
+    val c = colors
+    val shape = RoundedCornerShape(28.dp)
+    val fg = when {
+        !enabled -> c.sub
+        ghost -> c.ghost
+        else -> Color.White
+    }
+    val skin = when {
+        !enabled && ghost -> Modifier.background(c.dis, shape).border(2.dp, c.dis, shape)
+        !enabled -> Modifier.background(c.dis, shape)
+        ghost -> Modifier.border(2.dp, c.ghost, shape)
+        else -> Modifier.background(c.ac, shape)
+    }
+    val style = font(if (sm) 15 else 17, 800, fg, 1f)
+    Row(
+        modifier
+            .heightIn(min = if (sm) 44.dp else 56.dp)
+            .clip(shape)
+            .then(skin)
+            .tap(enabled, onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .padding(horizontal = if (sm) 18.dp else 24.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (content != null) content(style) else Txt(text, style.copy(textAlign = TextAlign.Center))
+    }
+}
+
+@Composable
+fun Link(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, padding: Dp = 12.dp) {
+    Txt(
+        text,
+        font(16, 800, colors.ghost).copy(textAlign = TextAlign.Center),
+        modifier.tap(onClick = onClick).padding(padding),
+    )
+}
+
+/** `.field`: a bold 14px label above its control. */
+@Composable
+fun Field(label: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Txt(label, font(14, 700, colors.tx))
+        content()
+    }
+}
+
+/** `:focus-visible`, a 3px ring two pixels outside the element. */
+private fun Modifier.focusRing(visible: Boolean, color: Color, radius: Dp): Modifier = drawWithContent {
+    drawContent()
+    if (visible) {
+        val width = 3.dp.toPx()
+        val grow = 2.dp.toPx() + width / 2
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(-grow, -grow),
+            size = Size(size.width + grow * 2, size.height + grow * 2),
+            cornerRadius = CornerRadius(radius.toPx() + grow),
+            style = Stroke(width),
+        )
+    }
+}
+
+@Composable
+fun Input(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    maxLength: Int = 1000,
+    keyboard: KeyboardType = KeyboardType.Text,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    password: Boolean = false,
+    imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Default,
+    onImeAction: () -> Unit = {},
+    label: String? = null,
+) {
+    val c = colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = { onValueChange(it.take(maxLength)) },
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        textStyle = font(16, 600, c.tx),
+        singleLine = true,
+        cursorBrush = SolidColor(c.tx),
+        visualTransformation = if (password) PasswordVisualTransformation('•') else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (password) KeyboardType.Password else keyboard,
+            capitalization = capitalization,
+            autoCorrectEnabled = keyboard == KeyboardType.Text && !password,
+            imeAction = imeAction,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onGo = { onImeAction() }),
+        decorationBox = { field ->
+            Box(
+                Modifier
+                    .height(52.dp)
+                    .focusRing(focused, c.ghost, 16.dp)
+                    .background(c.card, shape)
+                    .border(2.dp, c.bd, shape)
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) Txt(placeholder, font(16, 600, c.ph), maxLines = 1)
+                field()
+            }
+        },
+    )
+}
+
+/** `<select class="input">`. */
+@Composable
+fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    val c = colors
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .background(c.card, shape)
+                .border(2.dp, c.bd, shape)
+                .tap(role = Role.DropdownList) { open = true }
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(options.firstOrNull { it.first == selected }?.second.orEmpty(), font(16, 600, c.tx), Modifier.weight(1f))
+            Canvas(Modifier.size(10.dp, 6.dp)) {
+                val path = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width / 2, size.height)
+                    lineTo(size.width, 0f)
+                }
+                drawPath(path, c.tx, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        if (open) {
+            Popup(onDismissRequest = { open = false }) {
+                Column(
+                    Modifier
+                        .widthIn(min = 220.dp, max = 360.dp)
+                        .background(c.card, shape)
+                        .border(2.dp, c.bd, shape)
+                        .padding(vertical = 6.dp),
+                ) {
+                    options.forEach { (id, name) ->
+                        Txt(
+                            name,
+                            font(16, if (id == selected) 800 else 600, if (id == selected) c.ghost else c.tx),
+                            Modifier
+                                .fillMaxWidth()
+                                .tap { onSelect(id); open = false }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** `.role`, also used for language and sign buttons. */
+@Composable
+fun Choice(
+    text: String,
+    on: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Int = 16,
+    padding: Dp = 14.dp,
+) {
+    val c = colors
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .background(if (on) c.chip else c.card, shape)
+            .border(2.dp, if (on) c.ac else c.bd, shape)
+            .clip(shape)
+            .selectable(
+                selected = on,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(padding + 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(text, font(size, 800, c.tx).copy(textAlign = TextAlign.Center))
+    }
+}
+
+/** `.card`: centered column. [stretch] and [gap] cover the join screen's variant. */
+@Composable
+fun GpCard(
+    modifier: Modifier = Modifier,
+    stretch: Boolean = false,
+    gap: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth().background(colors.card, RoundedCornerShape(24.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        horizontalAlignment = if (stretch) Alignment.Start else Alignment.CenterHorizontally,
+        content = content,
+    )
+}
+
+/** `.cd`: a list row card with content on the left and actions on the right. */
+@Composable
+fun Cd(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.fillMaxWidth().background(colors.card, RoundedCornerShape(20.dp)).padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** Title with a `<small>` line, as found inside `.cd` and `.li`. */
+@Composable
+fun TitleSmall(
+    title: String,
+    small: String,
+    modifier: Modifier = Modifier,
+    size: Int = 16,
+    weight: Int = 700,
+) {
+    Column(modifier) {
+        Txt(title, font(size, weight, colors.tx))
+        if (small.isNotEmpty()) Txt(small, font(13, 600, colors.sub))
+    }
+}
+
+/** `.li`: a ruled ledger line. */
+@Composable
+fun Li(divider: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val line = colors.bd
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                if (divider) {
+                    val y = size.height - 0.5.dp.toPx()
+                    drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                }
+            }
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+fun Chip(modifier: Modifier = Modifier, content: @Composable RowScope.(TextStyle) -> Unit) {
+    Row(
+        modifier.background(colors.chip, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content(font(14, 800, colors.tx)) }
+}
+
+@Composable
+fun Banner(text: String) {
+    Txt(
+        text,
+        font(14, 700, colors.tx, 1.45f),
+        Modifier.fillMaxWidth().background(colors.chip, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+/** The paw, drawn from the website's 40×40 path. */
+@Composable
+fun Paw(size: Dp, color: Color = Color(0xFF3B2A2A), modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        val u = this.size.width / 40f
+        drawOval(color, Offset(10 * u, 19 * u), Size(20 * u, 16 * u))
+        listOf(8f to 18f, 15f to 10f, 25f to 10f, 32f to 18f).forEach { (x, y) ->
+            drawCircle(color, 4 * u, Offset(x * u, y * u))
+        }
+    }
+}
+
+/** The website's four avatars: the paw on a colored disc. */
+@Composable
+fun Avatar(key: String?, size: Dp, modifier: Modifier = Modifier) {
+    val disc = when (key) {
+        "p2" -> Color(0xFFFFD59E)
+        "p3" -> Color(0xFFB8E0D2)
+        "p4" -> Color(0xFFC9C1F0)
+        else -> Color(0xFFFFB3C1)
+    }
+    Box(modifier.size(size).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
+        // 40 units of paw centred in a 64 unit square.
+        Paw(size * (40f / 64f))
+    }
+}
+
+/** An amount followed by the little paw that stands for the currency. */
+@Composable
+fun Pp(n: Int, style: TextStyle, currency: String, prefix: String = "") {
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = "$prefix$n $currency" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(prefix + n, style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(800)))
+        Spacer(Modifier.width(4.dp))
+        Paw(14.dp, style.color)
+    }
+}
+
+/** Onboarding progress. */
+@Composable
+fun Dots(n: Int, on: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(n) {
+            Box(Modifier.size(24.dp, 6.dp).background(if (it < on) colors.ac else colors.bd, RoundedCornerShape(3.dp)))
+        }
+    }
+}
+
+/** The dashed "?" circle shown while waiting for a partner. */
+@Composable
+fun EmptySlot() {
+    val accent = colors.ac
+    Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(88.dp)) {
+            val w = 3.dp.toPx()
+            drawCircle(
+                accent,
+                radius = (size.minDimension - w) / 2,
+                style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 3, w * 2))),
+            )
+        }
+        Txt("?", font(30, 800, colors.ghost))
+    }
+}
+
+/** `.check`: a 22px checkbox with a wrapping label. */
+@Composable
+fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -> Unit) {
+    val c = colors
+    Row(
+        Modifier.toggleable(
+            value = checked,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Checkbox,
+            onValueChange = onChange,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val shape = RoundedCornerShape(4.dp)
+        Box(
+            Modifier
+                .size(22.dp)
+                .background(if (checked) c.ac else if (c.dark) Color(0xFF3B3B3B) else Color.White, shape)
+                .border(1.dp, if (checked) c.ac else Color(0xFF767676), shape),
+        ) {
+            if (checked) {
+                Canvas(Modifier.size(22.dp)) {
+                    val path = Path().apply {
+                        moveTo(size.width * .22f, size.height * .52f)
+                        lineTo(size.width * .42f, size.height * .71f)
+                        lineTo(size.width * .78f, size.height * .30f)
+                    }
+                    drawPath(path, Color.White, style = Stroke(3.dp.toPx()))
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) { label() }
+    }
+}
+
+val CheckLabel: TextStyle
+    @Composable get() = font(14, 600, colors.tx, 1.4f).copy(fontSize = 14.sp)

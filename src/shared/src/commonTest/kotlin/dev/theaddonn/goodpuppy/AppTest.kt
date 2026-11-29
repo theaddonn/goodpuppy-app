@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import dev.theaddonn.goodpuppy.data.Prefs
 import dev.theaddonn.goodpuppy.data.Session
 import dev.theaddonn.goodpuppy.data.User
+import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.AppViewModel
 import dev.theaddonn.goodpuppy.ui.Route
@@ -13,6 +14,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -30,7 +32,25 @@ class AppTest {
         assertEquals("Nov 26", day("2026-11-26 10:00:00.000Z"))
         assertEquals("26 nov", day("2026-11-26 10:00:00.000Z", "es"))
         assertEquals("1 sept", day("2026-09-01 10:00:00.000Z", "es"))
+        assertEquals("26. Nov.", day("2026-11-26 10:00:00.000Z", "de"))
+        assertEquals("26 de nov.", day("2026-11-26 10:00:00.000Z", "pt"))
+        assertEquals("11月26日", day("2026-11-26 10:00:00.000Z", "ja"))
         assertEquals("", day("soon"))
+    }
+
+    @Test
+    fun `the app starts in the first of the phone's languages that it speaks`() {
+        assertEquals(Language.GERMAN, Language.best(listOf("de-AT", "en-US")))
+        assertEquals(Language.PORTUGUESE, Language.best(listOf("sv-SE", "pt_PT")))
+        assertEquals(Language.CHINESE, Language.best(listOf("zh-Hans-CN")))
+        assertNull(Language.best(listOf("sv-SE")))
+        assertNull(Language.best(emptyList()))
+    }
+
+    @Test
+    fun `the server only ever hears the website's languages`() {
+        assertEquals("es", Language.of("es").serverCode)
+        assertEquals(setOf("en"), Language.entries.filter { it != Language.SPANISH }.map { it.serverCode }.toSet())
     }
 
     @Test

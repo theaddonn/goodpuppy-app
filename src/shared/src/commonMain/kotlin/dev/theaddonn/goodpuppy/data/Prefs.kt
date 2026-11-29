@@ -10,7 +10,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Settings(
-    /** "es" or "en". The website defaults to Spanish until a language is picked. */
+    /**
+     * A [dev.theaddonn.goodpuppy.i18n.Language] code. The website defaults to Spanish until a language is
+     * picked. Changing this default would change it for everyone who picked Spanish: defaults aren't stored.
+     */
     val lang: String = "es",
     val langChosen: Boolean = false,
     val dark: Boolean = false,

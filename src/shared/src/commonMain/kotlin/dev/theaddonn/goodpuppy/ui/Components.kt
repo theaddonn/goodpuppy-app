@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -301,8 +303,12 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                 Column(
                     Modifier
                         .widthIn(min = 220.dp, max = 360.dp)
+                        // Long lists, such as the languages, scroll instead of leaving the screen.
+                        .heightIn(max = 360.dp)
                         .background(c.card, shape)
                         .border(2.dp, c.bd, shape)
+                        .clip(shape)
+                        .verticalScroll(rememberScrollState())
                         .padding(vertical = 6.dp),
                 ) {
                     options.forEach { (id, name) ->
@@ -333,6 +339,7 @@ fun Choice(
     modifier: Modifier = Modifier,
     size: Int = 16,
     padding: Dp = 14.dp,
+    small: String = "",
 ) {
     val c = colors
     val shape = RoundedCornerShape(20.dp)
@@ -351,7 +358,10 @@ fun Choice(
             .padding(padding + 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Txt(text, font(size, 800, c.tx).copy(textAlign = TextAlign.Center))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Txt(text, font(size, 800, c.tx).copy(textAlign = TextAlign.Center))
+            if (small.isNotEmpty()) Txt(small, font(13, 600, c.sub).copy(textAlign = TextAlign.Center))
+        }
     }
 }
 

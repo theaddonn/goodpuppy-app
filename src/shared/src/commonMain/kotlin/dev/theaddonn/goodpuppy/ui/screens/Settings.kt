@@ -27,11 +27,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.theaddonn.goodpuppy.data.ServerData
+import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
-import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.Confirm
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
@@ -43,6 +43,7 @@ import dev.theaddonn.goodpuppy.ui.PALETTES
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Section
+import dev.theaddonn.goodpuppy.ui.Select
 import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
@@ -242,9 +243,8 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         banner()
         H1(t["settings_title"])
         Field(t["language"]) {
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Choice("Español", env.settings.lang == "es", { vm.chooseLanguage("es") }, Modifier.weight(1f))
-                Choice("English", env.settings.lang == "en", { vm.chooseLanguage("en") }, Modifier.weight(1f))
+            Box(Modifier.padding(top = 4.dp)) {
+                Select(Language.entries.map { it.code to it.label }, env.settings.lang, vm::chooseLanguage)
             }
         }
         Field(t["theme_title"]) { Swatches(env) }

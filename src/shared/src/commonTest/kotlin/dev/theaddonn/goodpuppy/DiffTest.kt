@@ -8,6 +8,7 @@ import dev.theaddonn.goodpuppy.data.Part
 import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.Reward
 import dev.theaddonn.goodpuppy.data.ServerData
+import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.notify.diff
@@ -158,8 +159,17 @@ class DiffTest {
 
     @Test
     fun `both languages have the same keys`() {
-        // A key missing from one language would silently fall back to Spanish.
-        assertEquals(Strings.ES.keys, Strings.EN.keys)
+        // A key missing from one language would silently fall back to another, and a misspelt
+        // placeholder would show up as it is written.
+        val placeholders = { text: String -> Strings.PLACEHOLDER.findAll(text).map { it.value }.toSet() }
+        for (language in Language.entries) {
+            assertEquals(Strings.EN.keys, language.strings.keys, language.code)
+            for ((key, text) in language.strings) {
+                // Polish and Russian get around plural forms by naming the group instead of each puppy.
+                if (key == "puppies_balances") continue
+                assertEquals(placeholders(Strings.EN.getValue(key)), placeholders(text), "${language.code} $key")
+            }
+        }
     }
 
     @Test

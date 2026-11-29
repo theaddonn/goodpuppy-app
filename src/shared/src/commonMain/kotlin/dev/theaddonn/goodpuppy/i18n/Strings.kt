@@ -4,10 +4,13 @@ import dev.theaddonn.goodpuppy.data.Pair
 import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 
 /**
- * The website's own wording (same keys), plus the few strings only the app needs.
+ * The website's own wording (same keys), plus the few strings only the app needs. Spanish and English are
+ * here; each other [Language] has its own file with the same keys.
  * Placeholders like {pp} and {owners} follow the group's custom names.
  */
-class Strings(val lang: String, private val pair: Pair? = null) {
+class Strings(lang: String, private val pair: Pair? = null) {
+    val language = Language.of(lang)
+
     val currency: String get() = pair?.currency?.ifEmpty { null } ?: "PuppyPoints"
 
     fun role(role: String, plural: Boolean = false): String = if (role == ROLE_OWNER) {
@@ -25,7 +28,7 @@ class Strings(val lang: String, private val pair: Pair? = null) {
     operator fun get(key: String): String = this(key)
 
     operator fun invoke(key: String, vararg args: kotlin.Pair<String, Any>): String {
-        var text = (if (lang == "en") EN else ES)[key] ?: ES[key] ?: key
+        var text = language.strings[key] ?: EN[key] ?: ES[key] ?: key
         // Single pass: names typed by users must not be expanded again.
         val values = mapOf(
             "pp" to currency,
@@ -68,7 +71,8 @@ class Strings(val lang: String, private val pair: Pair? = null) {
 
         val ES = mapOf(
             "lang_title" to "Elige tu idioma",
-            "lang_sub" to "Choose your language",
+            "lang_later" to "Podrás cambiarlo después en Ajustes.",
+            "lang_phone" to "El idioma de tu teléfono",
             "continue" to "Continuar",
             "back" to "Volver",
             "welcome_title" to "Te damos la bienvenida a GoodPuppy",
@@ -264,8 +268,9 @@ class Strings(val lang: String, private val pair: Pair? = null) {
         )
 
         val EN = mapOf(
-            "lang_title" to "Elige tu idioma",
-            "lang_sub" to "Choose your language",
+            "lang_title" to "Choose your language",
+            "lang_later" to "You can change it later in Settings.",
+            "lang_phone" to "Your phone's language",
             "continue" to "Continue",
             "back" to "Back",
             "welcome_title" to "Welcome to GoodPuppy",

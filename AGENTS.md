@@ -15,8 +15,8 @@ Read these first:
 - The release keystore in `~/.config/goodpuppy-android/` is the only copy. Don't move, replace or commit it.
 - Updates must keep people signed in. Don't change the Android application id, the preferences file `goodpuppy`
   and its keys, or the class names of the worker, service and receivers.
-- Behaviour shared by both apps goes in `src/shared/src/commonMain`. New user-visible text goes in `i18n/Strings.kt`,
-  in both languages.
+- Behaviour shared by both apps goes in `src/shared/src/commonMain`. New user-visible text goes in `i18n/`, in every
+  language: Spanish and English in `Strings.kt`, the others in their own files.
 - Before pushing, run (with the mock up):
   `GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug :shared:compileTestKotlinIosSimulatorArm64`
 - Turn on the commit hook (`git config core.hooksPath .githooks`); don't bypass it. Format with `tools/lint.sh --fix`.

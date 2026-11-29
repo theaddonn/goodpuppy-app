@@ -2,7 +2,8 @@
 
 An unofficial client for [goodpuppy.app](https://goodpuppy.app/app/home), written in Kotlin Multiplatform with
 Compose Multiplatform: one code base, two apps. It signs in with a normal GoodPuppy account, uses the same API as
-the website and looks like it, with every screen in Spanish and English.
+the website and looks like it, with every screen in eleven
+languages.
 
 ## Build
 
@@ -86,7 +87,7 @@ In `commonMain`:
 | `data/` | API client (Ktor), models, session storage, realtime stream |
 | `notify/` | One sync path for the whole app, the diff that decides what is news, what each notification says |
 | `ui/` | Theme (the site's CSS variables), components (its CSS classes) and screens (its routes) |
-| `i18n/` | The site's strings, plus the few the app adds |
+| `i18n/` | The site's strings in Spanish and English, the app's own, and its translations of both |
 | `platform/` | The interface each system implements |
 
 ## Commits
@@ -107,6 +108,15 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | `chore` | Anything else |
 
 Mark a breaking change with `!` after the type, as in `feat!: …`.
+
+## Languages
+
+The phone's language is picked on first start, and can be changed in Settings. Spanish and English are the
+website's wording (`Strings.kt`); the other languages have a file each, translated for the app and not yet
+proofread by native speakers. To add one, add its file, its entry in `Language.kt` and its code in
+`src/iosApp/GoodPuppy/Info.plist`; a test checks that no text or placeholder is missing.
+
+The server is only ever told `es` or `en`, the two the website has.
 
 ## Notifications
 

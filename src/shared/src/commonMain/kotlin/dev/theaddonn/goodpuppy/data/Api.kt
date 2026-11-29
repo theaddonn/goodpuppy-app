@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.data
 
+import dev.theaddonn.goodpuppy.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
@@ -66,7 +67,7 @@ class Api(val baseUrl: String, private val prefs: Prefs, userAgent: String) {
             put("passwordConfirm", password)
             put("name", name)
             put("avatar_key", avatar)
-            put("lang", lang)
+            put("lang", Language.of(lang).serverCode)
         }
         call("POST", "/api/collections/users/records", body, token = null)
         login(email, password)
@@ -81,7 +82,13 @@ class Api(val baseUrl: String, private val prefs: Prefs, userAgent: String) {
     }
 
     suspend fun updateLang(userId: String, lang: String) {
-        call("PATCH", "/api/collections/users/records/$userId", buildJsonObject { put("lang", lang) })
+        call(
+            "PATCH",
+            "/api/collections/users/records/$userId",
+            buildJsonObject {
+                put("lang", Language.of(lang).serverCode)
+            },
+        )
     }
 
     private fun store(auth: AuthResponse) =
@@ -144,7 +151,7 @@ class Api(val baseUrl: String, private val prefs: Prefs, userAgent: String) {
         try {
             val response = http.request(baseUrl + path) {
                 this.method = HttpMethod.parse(method)
-                header("Accept-Language", prefs.settings.value.lang)
+                header("Accept-Language", Language.of(prefs.settings.value.lang).serverCode)
                 if (token != null) header("Authorization", token)
                 if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
             }

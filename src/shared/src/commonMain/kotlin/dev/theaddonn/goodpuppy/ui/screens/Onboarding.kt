@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
@@ -40,6 +42,7 @@ import dev.theaddonn.goodpuppy.data.Invite
 import dev.theaddonn.goodpuppy.data.Pair
 import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
+import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Btn
@@ -136,24 +139,53 @@ fun SplashScreen(env: Env) {
     }
 }
 
+/**
+ * The first screen of a new install. It starts in the phone's language, with that one on top, and speaks
+ * whichever language is picked straight away.
+ */
 @Composable
 fun LangScreen(env: Env, next: Route?) {
-    var choice by rememberSaveable { mutableStateOf(env.settings.lang) }
+    val phone = Language.best(LocaleList.current.localeList.map { it.toLanguageTag() })
+    var choice by rememberSaveable {
+        mutableStateOf(if (env.settings.langChosen) env.settings.lang else (phone ?: Language.ENGLISH).code)
+    }
+    val t = Strings(choice)
     Screen(
         bottom = {
-            Btn("Continuar · Continue", {
+            Btn(t["continue"], {
                 env.vm.chooseLanguage(choice)
                 env.vm.replace(next ?: Route.Splash)
             }, Modifier.fillMaxWidth())
-            P("Podrás cambiarlo después · You can change it later", center = true, small = true)
+            P(t["lang_later"], center = true, small = true)
         },
     ) {
-        Hero(140.dp, 40.dp) { Paw(80.dp) }
-        H1("Elige tu idioma", center = true)
-        P("Choose your language", center = true)
-        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Choice("Español", choice == "es", { choice = "es" }, Modifier.fillMaxWidth(), size = 20, padding = 20.dp)
-            Choice("English", choice == "en", { choice = "en" }, Modifier.fillMaxWidth(), size = 20, padding = 20.dp)
+        Hero(96.dp, 28.dp) { Paw(56.dp) }
+        H1(t["lang_title"], center = true)
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (phone != null) {
+                Choice(
+                    phone.label,
+                    choice == phone.code,
+                    { choice = phone.code },
+                    Modifier.fillMaxWidth(),
+                    size = 20,
+                    small = t["lang_phone"],
+                )
+            }
+            Language.entries.filter { it != phone }.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { language ->
+                        Choice(
+                            language.label,
+                            choice == language.code,
+                            { choice = language.code },
+                            Modifier.weight(1f),
+                            padding = 12.dp,
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }

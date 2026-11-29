@@ -46,17 +46,8 @@ fun dayLabel(
     return when (date) {
         today -> t["today"]
         today.minus(1, DateTimeUnit.DAY) -> t["yesterday"]
-        else -> shortDate(date, t.lang)
+        else -> t.language.shortDate(date.day, date.month.number)
     }
-}
-
-private val MONTHS_EN = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(' ')
-private val MONTHS_ES = "ene feb mar abr may jun jul ago sept oct nov dic".split(' ')
-
-/** What the browser writes for {day: "numeric", month: "short"} in the two languages. */
-private fun shortDate(date: LocalDate, lang: String): String {
-    val month = date.month.number - 1
-    return if (lang == "en") "${MONTHS_EN[month]} ${date.day}" else "${date.day} ${MONTHS_ES[month]}"
 }
 
 fun entryTitle(entry: LedgerEntry, t: Strings): String =

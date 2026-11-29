@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -31,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,10 +51,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -65,9 +68,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 
 /** Like a web button: no ripple, no highlight. */
 @Composable
@@ -265,19 +274,38 @@ fun Input(
     )
 }
 
-/** `<select class="input">`. */
+/** Puts a list right under its field, or right over it when it only fits there. */
+private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val below = anchorBounds.bottom + gap
+        val fits = below + popupContentSize.height <= windowSize.height
+        val y = if (fits) below else (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
+        return IntOffset(anchorBounds.left, y)
+    }
+}
+
+private val OPTION_HEIGHT = 48.dp
+
+/** `<select class="input">`. The open list is as wide as the field and scrolls when it is long. */
 @Composable
 fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     val c = colors
+    val density = LocalDensity.current
     var open by remember { mutableStateOf(false) }
+    var width by remember { mutableIntStateOf(0) }
     val shape = RoundedCornerShape(16.dp)
-    Box {
+    Box(Modifier.onSizeChanged { width = it.width }) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
                 .background(c.card, shape)
-                .border(2.dp, c.bd, shape)
+                .border(2.dp, if (open) c.ac else c.bd, shape)
                 .tap(role = Role.DropdownList) { open = true }
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -299,30 +327,40 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
             }
         }
         if (open) {
-            Popup(onDismissRequest = { open = false }) {
+            val position = remember(density) { BesideAnchor(with(density) { 6.dp.roundToPx() }) }
+            Popup(position, onDismissRequest = { open = false }, PopupProperties(focusable = true)) {
+                // Opens with the current choice in view, two rows from the top.
+                val above = options.indexOfFirst { it.first == selected } - 2
+                val scroll = rememberScrollState(with(density) { (OPTION_HEIGHT * above.coerceAtLeast(0)).roundToPx() })
                 Column(
                     Modifier
-                        .widthIn(min = 220.dp, max = 360.dp)
-                        // Long lists, such as the languages, scroll instead of leaving the screen.
-                        .heightIn(max = 360.dp)
+                        .width(with(density) { width.toDp() })
+                        // Ends halfway through a name, to show that there are more.
+                        .heightIn(max = 272.dp)
                         .background(c.card, shape)
                         .border(2.dp, c.bd, shape)
-                        .clip(shape)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 6.dp),
+                        .padding(2.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .verticalScroll(scroll)
+                        .padding(4.dp),
                 ) {
                     options.forEach { (id, name) ->
-                        Txt(
-                            name,
-                            font(16, if (id == selected) 800 else 600, if (id == selected) c.ghost else c.tx),
+                        val on = id == selected
+                        Box(
                             Modifier
                                 .fillMaxWidth()
+                                .height(OPTION_HEIGHT)
+                                .background(if (on) c.chip else c.card, RoundedCornerShape(12.dp))
                                 .tap {
                                     onSelect(id)
                                     open = false
                                 }
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                        )
+                                .semantics { this.selected = on }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Txt(name, font(16, if (on) 800 else 600, c.tx))
+                        }
                     }
                 }
             }

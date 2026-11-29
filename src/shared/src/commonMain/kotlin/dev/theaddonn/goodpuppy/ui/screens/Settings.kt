@@ -1,12 +1,17 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,18 +26,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
-import dev.theaddonn.goodpuppy.ui.CheckLabel
-import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.Confirm
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
@@ -58,35 +70,124 @@ import kotlinx.serialization.json.put
 @Composable
 private fun Hint(text: String) = Txt(text, font(13, 600, colors.sub))
 
+/** A card of settings that belong together, with a hairline between one and the next. */
+@Composable
+private fun Group(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.bd),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+        content = content,
+    )
+}
+
+/** A heading that stays with what it heads, closer to it than to what comes before. */
+@Composable
+private fun Titled(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Section(title)
+        content()
+    }
+}
+
+/** One part of a [Group]. */
+@Composable
+private fun Part(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(colors.card).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+/** A [Group] row that does something when tapped. [opens] adds the arrow of one that leads elsewhere. */
+@Composable
+private fun Action(
+    title: String,
+    onClick: () -> Unit,
+    small: String = "",
+    color: Color = colors.tx,
+    opens: Boolean = false,
+) {
+    val arrow = colors.sub
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.card)
+            .tap(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(title, font(16, 700, color))
+            if (small.isNotEmpty()) Hint(small)
+        }
+        if (opens) {
+            Canvas(Modifier.size(6.dp, 10.dp)) {
+                val path = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width, size.height / 2)
+                    lineTo(0f, size.height)
+                }
+                drawPath(path, arrow, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+/** The colour themes as one row of dots, with the chosen one's name beside the title. */
 @Composable
 private fun Swatches(env: Env) {
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PALETTES.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { name ->
-                    val on = env.settings.palette == name
-                    val shape = RoundedCornerShape(16.dp)
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .background(colors.card, shape)
-                            .border(2.dp, if (on) colors.ac else colors.bd, shape)
-                            .tap {
-                                env.graph.prefs.updateSettings { it.copy(palette = name) }
-                            }
-                            .semantics { selected = on }
-                            .padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            Modifier.size(
-                                28.dp,
-                            ).background(androidx.compose.ui.graphics.Color(paletteAccent(name)), CircleShape),
-                        )
-                        Txt(env.t["pal_$name"], font(13, 700, colors.tx))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Txt(env.t["theme_title"], font(14, 700, colors.tx))
+        Txt(env.t["pal_${env.settings.palette}"], font(14, 600, colors.sub))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        PALETTES.forEach { name ->
+            val on = env.settings.palette == name
+            val color = Color(paletteAccent(name))
+            val label = env.t["pal_$name"]
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .tap(role = Role.RadioButton) { env.graph.prefs.updateSettings { it.copy(palette = name) } }
+                    .semantics {
+                        selected = on
+                        contentDescription = label
                     }
-                }
+                    .border(2.5.dp, if (on) color else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(28.dp).background(color, CircleShape))
+            }
+        }
+    }
+}
+
+/** System, light or dark, as one control. */
+@Composable
+private fun Modes(env: Env) {
+    val c = colors
+    Txt(env.t["mode_title"], font(14, 700, c.tx))
+    Row(
+        Modifier.fillMaxWidth().background(c.bg, RoundedCornerShape(16.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf("system", "light", "dark").forEach { mode ->
+            val on = env.settings.mode == mode
+            val shape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .background(if (on) c.chip else Color.Transparent, shape)
+                    .border(2.dp, if (on) c.ac else Color.Transparent, shape)
+                    .tap(role = Role.RadioButton) { env.graph.prefs.updateSettings { it.copy(mode = mode) } }
+                    .semantics { selected = on },
+                contentAlignment = Alignment.Center,
+            ) {
+                Txt(env.t["mode_$mode"], font(14, if (on) 800 else 600, c.tx), maxLines = 1)
             }
         }
     }
@@ -103,8 +204,9 @@ private fun LinkSettings(env: Env) {
         onPauseOrDispose {}
     }
     if (!needed) return
-    Btn(env.t["links_open"], platform::openLinkSettings, Modifier.fillMaxWidth(), ghost = true)
-    Hint(env.t["links_hint"])
+    Group {
+        Action(env.t["links_open"], platform::openLinkSettings, small = env.t["links_hint"], opens = true)
+    }
 }
 
 /** Not on the website: how and when this phone hears about changes. */
@@ -126,31 +228,70 @@ private fun NotificationSettings(env: Env) {
         if (!granted) platform.openNotificationSettings()
     }
 
-    Section(t["notif_section"])
-    if (!allowed) Btn(t["notif_allow"], ask, Modifier.fillMaxWidth())
-    if (platform.supportsInstantNotifications) {
-        Check(env.settings.instantNotifications, { on ->
-            env.graph.prefs.updateSettings { it.copy(instantNotifications = on) }
-            env.graph.updateBackgroundWork()
-        }) {
-            Column {
-                Txt(t["notif_instant"], CheckLabel)
-                Hint(t["notif_instant_hint"])
+    Titled(t["notif_section"]) {
+        if (!allowed) Btn(t["notif_allow"], ask, Modifier.fillMaxWidth())
+        Group {
+            Part {
+                if (platform.supportsInstantNotifications) {
+                    Check(env.settings.instantNotifications, { on ->
+                        env.graph.prefs.updateSettings { it.copy(instantNotifications = on) }
+                        env.graph.updateBackgroundWork()
+                    }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Txt(t["notif_instant"], font(16, 700, colors.tx))
+                            Hint(t["notif_instant_hint"])
+                        }
+                    }
+                } else {
+                    Hint(t["notif_ios_hint"])
+                }
+            }
+            if (platform.supportsInstantNotifications && env.settings.instantNotifications) {
+                Action(
+                    t["notif_hide_fixed"],
+                    platform::openConnectionNotificationSettings,
+                    small = t["notif_hide_fixed_hint"],
+                    opens = true,
+                )
+            }
+            Action(t["notif_choose"], platform::openNotificationSettings, opens = true)
+        }
+    }
+}
+
+/** The two names of one role, under what that role does. Empty boxes keep the default names. */
+@Composable
+private fun RoleNames(
+    env: Env,
+    defaultOne: String,
+    defaultMany: String,
+    does: String,
+    one: String,
+    many: String,
+    onOne: (String) -> Unit,
+    onMany: (String) -> Unit,
+) {
+    val t = env.t
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
+            Txt(defaultOne, font(16, 800, colors.tx))
+            Hint(does)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field(t["label_one"], Modifier.weight(1f)) {
+                Input(one, onOne, maxLength = 20, placeholder = defaultOne, label = "$defaultOne: ${t["label_one"]}")
+            }
+            Field(t["label_many"], Modifier.weight(1f)) {
+                Input(
+                    many,
+                    onMany,
+                    maxLength = 20,
+                    placeholder = defaultMany,
+                    label = "$defaultOne: ${t["label_many"]}",
+                )
             }
         }
-        if (env.settings.instantNotifications) {
-            Btn(
-                t["notif_hide_fixed"],
-                platform::openConnectionNotificationSettings,
-                Modifier.fillMaxWidth(),
-                ghost = true,
-            )
-            Hint(t["notif_hide_fixed_hint"])
-        }
-    } else {
-        Hint(t["notif_ios_hint"])
     }
-    Btn(t["notif_choose"], platform::openNotificationSettings, Modifier.fillMaxWidth(), ghost = true)
 }
 
 @Composable
@@ -159,39 +300,56 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val vm = env.vm
     val pair = data.state.pair ?: return
     val owner = data.isOwner
+    val savedCurrency = pair.currency.ifEmpty { "PuppyPoints" }
 
-    var currency by rememberSaveable { mutableStateOf(pair.currency.ifEmpty { "PuppyPoints" }) }
-    var ownerOne by rememberSaveable { mutableStateOf(pair.ownerLabel) }
-    var ownerMany by rememberSaveable { mutableStateOf(pair.ownerPlural) }
-    var puppyOne by rememberSaveable { mutableStateOf(pair.puppyLabel) }
-    var puppyMany by rememberSaveable { mutableStateOf(pair.puppyPlural) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    var currency by rememberSaveable { mutableStateOf("") }
+    var ownerOne by rememberSaveable { mutableStateOf("") }
+    var ownerMany by rememberSaveable { mutableStateOf("") }
+    var puppyOne by rememberSaveable { mutableStateOf("") }
+    var puppyMany by rememberSaveable { mutableStateOf("") }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
 
-    fun saveCurrency() {
-        if (currency.isBlank()) return
-        vm.request {
-            env.graph.engine.act { it.action("pairs/settings", buildJsonObject { put("currency", currency.trim()) }) }
-            env.graph.notifier.setUp(env.graph.engine.data.value?.state)
-            vm.showToast(vm.strings["saved"])
-        }
+    // Starts from what the group has now: another Owner may have renamed something meanwhile.
+    fun openNames() {
+        currency = savedCurrency
+        ownerOne = pair.ownerLabel
+        ownerMany = pair.ownerPlural
+        puppyOne = pair.puppyLabel
+        puppyMany = pair.puppyPlural
+        naming = true
     }
 
-    fun saveLabels() = vm.request {
-        env.graph.engine.act { api ->
-            api.action(
-                "pairs/settings",
-                buildJsonObject {
-                    put("owner_label", ownerOne.trim())
-                    put("owner_plural", ownerMany.trim())
-                    put("puppy_label", puppyOne.trim())
-                    put("puppy_plural", puppyMany.trim())
-                },
-            )
+    // Two requests, as on the website, and only for what changed.
+    fun saveNames() {
+        if (currency.isBlank()) return
+        val newCurrency = currency.trim().takeIf { it != savedCurrency }
+        val labels = listOf(ownerOne, ownerMany, puppyOne, puppyMany).map { it.trim() }
+        val labelsChanged = labels != listOf(pair.ownerLabel, pair.ownerPlural, pair.puppyLabel, pair.puppyPlural)
+        vm.request {
+            if (newCurrency != null) {
+                env.graph.engine.act { it.action("pairs/settings", buildJsonObject { put("currency", newCurrency) }) }
+                env.graph.notifier.setUp(env.graph.engine.data.value?.state)
+            }
+            if (labelsChanged) {
+                env.graph.engine.act { api ->
+                    api.action(
+                        "pairs/settings",
+                        buildJsonObject {
+                            put("owner_label", labels[0])
+                            put("owner_plural", labels[1])
+                            put("puppy_label", labels[2])
+                            put("puppy_plural", labels[3])
+                        },
+                    )
+                }
+            }
+            naming = false
+            vm.showToast(vm.strings["saved"])
         }
-        vm.showToast(vm.strings["saved"])
     }
 
     fun setStatus(status: String) = vm.request {
@@ -220,107 +378,94 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(
-        tabs = true,
-        bottom = {
-            Btn(t["logout"], {
-                env.graph.signOut()
-                vm.reset(Route.Welcome)
-            }, Modifier.fillMaxWidth(), ghost = true)
-            Link(t["delete_account"], {
-                password = ""
-                busy = false
-                deleting = true
-            }, Modifier.fillMaxWidth())
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            ) {
-                Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
-                Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
-            }
-        },
-    ) {
+    Screen(tabs = true) {
         banner()
         H1(t["settings_title"])
-        Field(t["language"]) {
-            Box(Modifier.padding(top = 4.dp)) {
+        Group {
+            Part {
+                Txt(t["language"], font(14, 700, colors.tx))
                 Select(Language.entries.map { it.code to it.label }, env.settings.lang, vm::chooseLanguage)
             }
-        }
-        Field(t["theme_title"]) { Swatches(env) }
-        Field(t["mode_title"]) {
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("system", "light", "dark").forEach { mode ->
-                    Choice(t["mode_$mode"], env.settings.mode == mode, {
-                        env.graph.prefs.updateSettings { it.copy(mode = mode) }
-                    }, Modifier.weight(1f))
-                }
-            }
+            Part { Modes(env) }
+            Part { Swatches(env) }
         }
 
-        if (owner) {
-            Field(t["currency_label"]) {
-                Row(
-                    Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Input(
-                        currency,
-                        {
-                            currency = it
-                        },
-                        Modifier.weight(
-                            1f,
-                        ),
-                        maxLength = 20,
-                        imeAction = ImeAction.Done,
-                        onImeAction = ::saveCurrency,
-                        label = t["currency_label"],
+        Titled(t["pair_section"]) {
+            Group {
+                if (owner) {
+                    Action(t["invite_someone"], { vm.push(Route.Invite(add = true)) }, opens = true)
+                    Action(
+                        t["names_title"],
+                        ::openNames,
+                        small = listOf(t.currency, t.role(ROLE_OWNER), t.role("puppy")).joinToString(" · "),
+                        opens = true,
                     )
-                    Btn(t["save"], ::saveCurrency, sm = true)
+                    if (pair.status == "active") Action(t["pause"], { setStatus("paused") })
+                    if (pair.status == "paused") Action(t["resume"], { setStatus("active") })
                 }
-                Hint(t["currency_hint"])
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Section(t["labels_title"])
-                Hint(t["labels_hint"])
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field(t["label_one"], Modifier.weight(1f)) {
-                        Input(ownerOne, { ownerOne = it }, maxLength = 20, placeholder = "Owner")
-                    }
-                    Field(t["label_many"], Modifier.weight(1f)) {
-                        Input(ownerMany, { ownerMany = it }, maxLength = 20, placeholder = "Owners")
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field(t["label_one"], Modifier.weight(1f)) {
-                        Input(puppyOne, { puppyOne = it }, maxLength = 20, placeholder = "Puppy")
-                    }
-                    Field(t["label_many"], Modifier.weight(1f)) {
-                        Input(puppyMany, { puppyMany = it }, maxLength = 20, placeholder = "Puppies")
-                    }
-                }
-                Btn(t["save"], ::saveLabels, sm = true)
+                Action(t["leave_group"], { leaving = true }, color = colors.dn)
             }
         }
-
-        Section(t["pair_section"])
-        if (owner) {
-            Btn(t["invite_someone"], { vm.push(Route.Invite(add = true)) }, Modifier.fillMaxWidth())
-            if (pair.status == "active") {
-                Btn(t["pause"], { setStatus("paused") }, Modifier.fillMaxWidth(), ghost = true)
-            }
-            if (pair.status == "paused") {
-                Btn(t["resume"], { setStatus("active") }, Modifier.fillMaxWidth())
-            }
-        }
-        Btn(t["leave_group"], { leaving = true }, Modifier.fillMaxWidth(), ghost = true)
 
         NotificationSettings(env)
         LinkSettings(env)
+
+        Titled(t["account_section"]) {
+            Group {
+                Action(t["logout"], {
+                    env.graph.signOut()
+                    vm.reset(Route.Welcome)
+                })
+                Action(t["delete_account"], {
+                    password = ""
+                    busy = false
+                    deleting = true
+                }, color = colors.dn)
+            }
+        }
+
+        // Side by side where they fit; long names go on a line each.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        ) {
+            Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
+            Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
+        }
+    }
+
+    Sheet(naming && owner, t["names_title"], { naming = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Field(t["currency_label"]) {
+                Input(currency, { currency = it }, maxLength = 20, label = t["currency_label"])
+                Hint(t["currency_hint"])
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Section(t["labels_title"])
+                Hint(t["labels_hint"])
+            }
+            RoleNames(
+                env,
+                "Owner",
+                "Owners",
+                t["role_owner_hint"],
+                ownerOne,
+                ownerMany,
+                { ownerOne = it },
+                { ownerMany = it },
+            )
+            RoleNames(
+                env,
+                "Puppy",
+                "Puppies",
+                t["role_puppy_hint"],
+                puppyOne,
+                puppyMany,
+                { puppyOne = it },
+                { puppyMany = it },
+            )
+            Btn(t["save"], ::saveNames, Modifier.fillMaxWidth(), enabled = currency.isNotBlank())
+        }
     }
 
     Sheet(deleting, t["delete_account"], { deleting = false }) {

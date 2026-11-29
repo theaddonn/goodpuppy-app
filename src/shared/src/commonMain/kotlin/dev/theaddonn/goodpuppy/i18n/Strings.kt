@@ -234,6 +234,10 @@ class Strings(lang: String, private val pair: Pair? = null) {
             "adult_b" to "y la",
             "privacy_word" to "política de privacidad",
             // App only
+            "account_section" to "Cuenta",
+            "names_title" to "Moneda y nombres de roles",
+            "role_owner_hint" to "Da {pp}, gestiona la tienda y aprueba los canjes.",
+            "role_puppy_hint" to "Gana {pp} y los canjea por recompensas.",
             "mode_title" to "Apariencia",
             "mode_system" to "Sistema",
             "mode_light" to "Claro",
@@ -435,6 +439,10 @@ class Strings(lang: String, private val pair: Pair? = null) {
             "adult_b" to "and",
             "privacy_word" to "privacy policy",
             // App only
+            "account_section" to "Account",
+            "names_title" to "Currency and role names",
+            "role_owner_hint" to "Gives {pp}, runs the shop and approves redemptions.",
+            "role_puppy_hint" to "Earns {pp} and redeems them for rewards.",
             "mode_title" to "Appearance",
             "mode_system" to "System",
             "mode_light" to "Light",

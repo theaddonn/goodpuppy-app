@@ -73,7 +73,7 @@ fun Screen(
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
     BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
         val viewport = maxHeight
-        val top = 56.dp + statusTop()
+        val top = 24.dp + statusTop()
         val end = (if (tabs) 100.dp else 32.dp) + navBottom()
         Column(
             Modifier

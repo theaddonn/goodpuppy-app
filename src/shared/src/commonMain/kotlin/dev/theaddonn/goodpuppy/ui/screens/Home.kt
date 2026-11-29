@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.theaddonn.goodpuppy.data.Part
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.ServerData
@@ -53,6 +54,7 @@ import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.CollapseValue
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
+import dev.theaddonn.goodpuppy.ui.GpCard
 import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Li
@@ -76,6 +78,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** `margin: 0 -24px`: lets a horizontal scroller run to the screen edges. */
 private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
@@ -166,9 +170,13 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Avatar(env.user?.avatarKey, 48.dp)
         }
 
-        // What comes and goes below the balances brings its own space with it.
+        // What comes and goes around the balances brings its own space with it.
         Column {
             if (owner) {
+                // What waits for an Owner's answer comes before what they may want to do.
+                CollapseValue(data.requests.ifEmpty { null }) {
+                    PendingRequests(env, data, it, Modifier.padding(bottom = 16.dp))
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Section(t["puppies_balances"])
                     AnimatedItems(puppies, { it.id }, gap = 12.dp) { puppy ->
@@ -198,7 +206,9 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                         }
                     }
                 }
-                CollapseValue(state.pending.takeIf { it > 0 }) {
+                // The list above says this by itself, unless the server wouldn't hand it over.
+                val unlisted = data.requests.isEmpty() || Part.REQUESTS in data.missing
+                CollapseValue(state.pending.takeIf { it > 0 && unlisted }) {
                     Box(Modifier.padding(top = 16.dp)) { Banner(pendingText(env, it)) }
                 }
             } else {
@@ -212,7 +222,11 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 }
             }
 
-            CollapseValue(data.requests.ifEmpty { null }) { PendingRequests(env, data, it) }
+            if (!owner) {
+                CollapseValue(data.requests.ifEmpty { null }) {
+                    PendingRequests(env, data, it, Modifier.padding(top = 16.dp))
+                }
+            }
         }
 
         Row(
@@ -338,17 +352,24 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
 internal fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
 
 private const val DECIDING = "decide"
+private val SETTLE = 600.milliseconds
 
 /** Redemptions waiting for an owner; the requester may withdraw theirs. */
 @Composable
-private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemption>) {
+private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemption>, modifier: Modifier) {
     val t = env.t
     val vm = env.vm
+
+    // A list that has just appeared or moved may have put a button under a finger meant for another.
+    // The banners above the list move it too.
+    val shownAt = remember(requests.map { it.id }, env.outdated != null, data.state.pair?.status) {
+        TimeSource.Monotonic.markNow()
+    }
 
     // One decision at a time: the list closes up after each, putting the next buttons under the finger.
     val deciding = vm.isSending(DECIDING)
 
-    fun decide(id: String, action: String) = vm.once(DECIDING) {
+    fun send(id: String, action: String) = vm.once(DECIDING) {
         env.graph.engine.act(own = { it.concerns(id) }) { api ->
             api.action(
                 "redemptions/decide",
@@ -363,23 +384,41 @@ private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemptio
         vm.showToast(vm.strings[done.getValue(action)])
     }
 
-    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    fun decide(id: String, action: String) {
+        if (shownAt.elapsedNow() < SETTLE) return
+        send(id, action)
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(t["pending_title"])
         AnimatedItems(requests, { it.id }, gap = 12.dp) { request ->
             val requester = data.state.members.firstOrNull { it.id == request.requestedBy }?.name ?: "—"
-            Cd {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Txt(request.rewardTitle, font(16, 700, colors.tx))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (data.isOwner) Txt("$requester · ", font(13, 600, colors.sub))
-                        Pp(abs(request.cost), font(13, 600, colors.sub), t.currency)
-                    }
+
+            @Composable
+            fun What(modifier: Modifier) = Column(modifier) {
+                Txt(request.rewardTitle, font(16, 700, colors.tx))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (data.isOwner) Txt("$requester · ", font(13, 600, colors.sub))
+                    Pp(abs(request.cost), font(13, 600, colors.sub), t.currency)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (data.isOwner) {
+            }
+
+            if (data.isOwner) {
+                // Two buttons beside the title would leave it a few letters' width in most languages.
+                GpCard(stretch = true, gap = 12.dp) {
+                    What(Modifier.fillMaxWidth())
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    ) {
                         Btn(t["reject"], { decide(request.id, "reject") }, ghost = true, sm = true, enabled = !deciding)
                         Btn(t["approve"], { decide(request.id, "approve") }, sm = true, enabled = !deciding)
-                    } else if (request.requestedBy == env.myId) {
+                    }
+                }
+            } else {
+                Cd {
+                    What(Modifier.weight(1f).padding(end = 12.dp))
+                    if (request.requestedBy == env.myId) {
                         Btn(t["cancel"], { decide(request.id, "cancel") }, ghost = true, sm = true, enabled = !deciding)
                     }
                 }

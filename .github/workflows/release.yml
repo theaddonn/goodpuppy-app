@@ -73,8 +73,6 @@ jobs:
           if-no-files-found: error
 
   ios:
-    # After Android, so that a broken release costs no macOS time.
-    needs: android
     uses: ./.github/workflows/ios.yml
 
   publish:

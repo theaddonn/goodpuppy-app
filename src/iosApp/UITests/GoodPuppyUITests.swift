@@ -328,6 +328,10 @@ private final class Driver {
         if note.waitForExistence(timeout: 5) {
             note.press(forDuration: 1.5)
             let approve = springboard.buttons["Approve"]
+            if !approve.waitForExistence(timeout: 3) {
+                // With other notifications around, the first long press only fans out the stack.
+                note.press(forDuration: 1.5)
+            }
             if approve.waitForExistence(timeout: 5) {
                 snap("notification-actions")
                 approve.tap()

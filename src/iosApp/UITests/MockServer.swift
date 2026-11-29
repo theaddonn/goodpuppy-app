@@ -16,6 +16,15 @@ struct MockServer {
 
     /// Blocks until the server answers: the test has nothing else to do meanwhile.
     func send(_ method: String, _ path: String, body: [String: Any]? = nil, token: String? = nil) -> Reply {
+        let reply = attempt(method, path, body: body, token: token)
+        // The runner's first connection has timed out once. Only repeat what is safe to repeat.
+        if reply.status == 0 && (method == "GET" || path == "/_mock/reset") {
+            return attempt(method, path, body: body, token: token)
+        }
+        return reply
+    }
+
+    private func attempt(_ method: String, _ path: String, body: [String: Any]?, token: String?) -> Reply {
         guard let url = URL(string: base + path) else { return Reply(error: "bad URL \(base + path)") }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         request.httpMethod = method

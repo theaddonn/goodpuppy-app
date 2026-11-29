@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Turn on once per clone: git config core.hooksPath .githooks
+# Checks the files as they are on disk, including changes that are not staged.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Nothing to do for commits that touch no code.
+if git diff --cached --quiet -- '*.kt' '*.kts' '*.sh' '.editorconfig' '.githooks'; then
+  exit 0
+fi
+
+if ! tools/lint.sh; then
+  echo "Lint failed. Fix what can be fixed with tools/lint.sh --fix, then stage the changes." >&2
+  exit 1
+fi

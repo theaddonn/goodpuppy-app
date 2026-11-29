@@ -15,6 +15,7 @@ android-core = "1.19.1"
 android-work = "2.12.0"
 android-lifecycle = "2.11.1"
 zxing = "3.5.4"
+ktlint = "1.8.0"
 
 [libraries]
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
@@ -40,6 +41,7 @@ android-work = { module = "androidx.work:work-runtime-ktx", version.ref = "andro
 android-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "android-lifecycle" }
 
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -23,18 +23,28 @@ cd src/iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs G
 ```
 
 Linux and Windows can type-check the iOS Kotlin (`./gradlew :shared:compileKotlinIosArm64`) but can't link or
-run it; that is what CI is for.
+run it. Without a Mac, the iOS workflow builds the app.
+
+## Lint and format
+
+```sh
+tools/lint.sh           # check
+tools/lint.sh --fix     # format
+git config core.hooksPath .githooks    # once per clone: check before each commit
+```
+
+Kotlin is checked with [ktlint](https://pinterest.github.io/ktlint/) (rules in `.editorconfig`), shell scripts
+with `shellcheck` if it is installed.
 
 ### CI
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `android.yml` | Every push and pull request | Tests against the mock, debug APK |
-| `ios.yml` | Pushes to `main` that touch the app | Simulator tests and an app build, about 15 minutes |
-| `ios.yml` | By hand (*Run workflow*) | The same, plus UI tests with screenshots and the unsigned `.ipa`, about 30 minutes |
+| `lint.yml` | Every push and pull request | `tools/lint.sh` |
+| `android.yml` | Every push and pull request | Tests against the mock, debug APK; blocks goodpuppy.app on the runner |
+| `ios.yml` | By hand only (*Run workflow*) | The unsigned `.ipa` |
 
-macOS minutes cost ten times as much as Linux ones on a private repository, so expect the iOS workflow to use a
-noticeable share of a free plan's monthly allowance each time. Both workflows block goodpuppy.app on the runner.
+macOS minutes cost ten times as much as Linux ones on a private repository.
 
 ## Testing without touching the real service
 
@@ -59,7 +69,7 @@ builds may be pointed elsewhere.
 | `src/shared/src/androidMain/`, `iosMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
 | `src/androidApp/` | Activity, notifications, worker, foreground service |
 | `src/iosApp/` | The Swift entry point and the XcodeGen project |
-| `tools/` | The mock server and CI helper scripts |
+| `tools/` | The mock server, the lint script and CI helpers |
 
 In `commonMain`:
 
@@ -82,6 +92,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | `fix` | A bug fix |
 | `docs` | Documentation only |
 | `refactor` | Restructuring without a change in behaviour |
+| `style` | Formatting only |
 | `test` | Tests only |
 | `build` | Gradle, dependencies, signing |
 | `ci` | GitHub Actions workflows |

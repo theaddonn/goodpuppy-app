@@ -19,4 +19,5 @@ Read these first:
   in both languages.
 - Before pushing, run (with the mock up):
   `GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug :shared:compileTestKotlinIosSimulatorArm64`
-- macOS CI minutes are expensive: collect iOS changes into one push.
+- Turn on the commit hook (`git config core.hooksPath .githooks`); don't bypass it. Format with `tools/lint.sh --fix`.
+- macOS CI minutes are expensive: start the iOS workflow only when an `.ipa` is needed.

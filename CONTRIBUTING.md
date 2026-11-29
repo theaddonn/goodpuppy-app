@@ -110,6 +110,20 @@ In `commonMain`:
 | `i18n/` | The site's strings in Spanish and English, the app's own, and its translations of both |
 | `platform/` | The interface each system implements |
 
+### One app, three shapes
+
+The layout follows the window's width, not the system (`ui/Window.kt`): a tablet is wide too, and a desktop window
+can be dragged narrow.
+
+| Width | Navigation | Pages | Sheets |
+|---|---|---|---|
+| Under 600 dp | Bar along the bottom | One column (`Screen`) | Slide up from the bottom |
+| 600 to 960 dp | Rail down the left | Header and columns (`Pane`) | Dialogs |
+| 960 dp and wider | Sidebar with the group in it, settings by your name | Header and columns (`Pane`) | Dialogs |
+
+A tab has to work in all three: check a narrow and a wide window. Hover, tooltips, scrollbars, autofocus and the
+focus ring are for desktops only (`LocalDesktop`).
+
 A page stays composed while it animates away. In a screen, load and navigate from `PageEffect`, not
 `LaunchedEffect`, so that a page which is leaving can't send anyone elsewhere.
 
@@ -180,7 +194,20 @@ The tray icon is a paw. Its menu and tooltip have the points: your own as a pupp
 | Tray | KDE and most panels (StatusNotifierItem), else an X11 tray; GNOME needs an extension | Yes | Menu bar |
 | Tray icon | One colour, the panel's own; coloured on an X11 tray | Coloured | One colour, the menu bar's own |
 
-While the app is open, it updates live either way.
+While the app is open, it updates live either way. While something waits for an Owner's answer, the window's
+title starts with how many.
+
+| Keys (⌘ instead of Ctrl on a Mac) | Do |
+|---|---|
+| Ctrl+1 to Ctrl+5 | Go to the page in that place in the sidebar |
+| Ctrl+N | A new reward in the shop, otherwise adding or removing points (Owners) |
+| Ctrl+F | Search the ledger |
+| Ctrl+, | Settings |
+| F5, Ctrl+R | Refresh |
+| Tab, Shift+Tab, Enter | Move about and press |
+| Esc | Close a dialog, go back |
+| Ctrl+W | Close the window (to the tray, if that is chosen) |
+| Ctrl+Q | Quit |
 
 Things you do in the app don't notify you. Things you do on the website with the same account can.
 

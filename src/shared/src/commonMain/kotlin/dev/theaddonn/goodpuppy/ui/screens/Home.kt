@@ -25,24 +25,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.theaddonn.goodpuppy.data.Part
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.ServerData
-import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.notify.concerns
 import dev.theaddonn.goodpuppy.ui.AnimatedItems
 import dev.theaddonn.goodpuppy.ui.Avatar
@@ -50,13 +43,10 @@ import dev.theaddonn.goodpuppy.ui.Banner
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Cd
 import dev.theaddonn.goodpuppy.ui.Chip
-import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.CollapseValue
 import dev.theaddonn.goodpuppy.ui.Env
-import dev.theaddonn.goodpuppy.ui.Field
 import dev.theaddonn.goodpuppy.ui.GpCard
 import dev.theaddonn.goodpuppy.ui.H1
-import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
@@ -64,14 +54,13 @@ import dev.theaddonn.goodpuppy.ui.Pp
 import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Section
-import dev.theaddonn.goodpuppy.ui.Select
-import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.tap
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.abs
@@ -110,55 +99,18 @@ private fun cardSnap(state: ScrollState, inset: Int, step: Float) = snapFlingBeh
 )
 
 @Composable
-fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
+fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit, points: PointsForm) {
+    if (windowClass().wide) {
+        HomeWide(env, data, banner, points)
+        return
+    }
+
     val t = env.t
     val vm = env.vm
     val state = data.state
     val owner = data.isOwner
     val puppies = state.members.filter { it.role == ROLE_PUPPY }
     val others = state.members.filter { it.id != env.myId }
-
-    var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    var target by rememberSaveable { mutableStateOf("") }
-    var sign by rememberSaveable { mutableStateOf(1) }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var reason by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    // Emptied when next opened, not when saved: the sheet is still showing them as it slides away.
-    var saved by rememberSaveable { mutableStateOf(false) }
-
-    fun save() {
-        val n = wholeAmount(amount)
-        if (busy || amount.isBlank() || reason.isBlank()) return
-        if (n == null) return vm.showToast(vm.strings["err_number"])
-        busy = true
-        val delta = sign * n
-        val puppy = target
-        val why = reason
-        vm.request(onError = {
-            vm.showToast(vm.strings.serverError(it.status, it.serverMessage))
-            busy = false
-        }) {
-            env.graph.engine.act(
-                own = {
-                    it is Event.Points && it.entry.puppy == puppy && it.entry.amount == delta &&
-                        it.entry.reason == why.trim()
-                },
-            ) { api ->
-                api.action(
-                    "ledger/add",
-                    buildJsonObject {
-                        put("puppy_id", puppy)
-                        put("amount", delta)
-                        put("reason", why.trim())
-                    },
-                )
-            }
-            vm.showToast(vm.strings["saved"])
-            sheetOpen = false
-            saved = true
-        }
-    }
 
     Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
         Row(
@@ -192,17 +144,13 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                                     Pp(counted(puppy.balance), font(13, 600, colors.sub), t.currency)
                                 }
                             }
-                            Btn("±", {
-                                target = puppy.id
-                                if (saved) {
-                                    amount = ""
-                                    reason = ""
-                                    sign = 1
-                                    saved = false
-                                    busy = false
-                                }
-                                sheetOpen = true
-                            }, sm = true, enabled = data.isActive, description = t["add_points"])
+                            Btn(
+                                "±",
+                                { points.open(puppy.id) },
+                                sm = true,
+                                enabled = data.isActive,
+                                description = t["add_points"],
+                            )
                         }
                     }
                 }
@@ -308,45 +256,6 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             }
         }
     }
-
-    Sheet(sheetOpen, t["points_title"], { sheetOpen = false }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (puppies.size > 1) {
-                Field(t["for_puppy"]) {
-                    Select(puppies.map { it.id to it.name }, target) { target = it }
-                }
-            } else {
-                P(puppies.firstOrNull { it.id == target }?.name ?: "—")
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Choice("+ " + t["add"], sign == 1, { sign = 1 }, Modifier.weight(1f))
-                Choice("− " + t["subtract"], sign == -1, { sign = -1 }, Modifier.weight(1f))
-            }
-            Field(t["amount"]) {
-                Input(
-                    amount,
-                    { amount = it },
-                    maxLength = 16,
-                    keyboard = KeyboardType.Number,
-                    imeAction = ImeAction.Next,
-                    label = t["amount"],
-                )
-            }
-            Field(t["reason"]) {
-                Input(
-                    reason,
-                    { reason = it },
-                    placeholder = t["reason_ph"],
-                    maxLength = 200,
-                    imeAction = ImeAction.Done,
-                    onImeAction = ::save,
-                    label = t["reason"],
-                )
-            }
-            val filled = amount.isNotBlank() && reason.isNotBlank()
-            Btn(t["save"], ::save, Modifier.fillMaxWidth(), enabled = !busy && filled)
-        }
-    }
 }
 
 internal fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
@@ -356,7 +265,14 @@ private val SETTLE = 600.milliseconds
 
 /** Redemptions waiting for an owner; the requester may withdraw theirs. */
 @Composable
-private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemption>, modifier: Modifier) {
+internal fun PendingRequests(
+    env: Env,
+    data: ServerData,
+    requests: List<Redemption>,
+    modifier: Modifier,
+    /** Whether there is room for the answers beside what is asked. */
+    beside: Boolean = false,
+) {
     val t = env.t
     val vm = env.vm
 
@@ -403,7 +319,16 @@ private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemptio
                 }
             }
 
-            if (data.isOwner) {
+            if (data.isOwner && beside) {
+                Cd {
+                    Avatar(data.state.members.firstOrNull { it.id == request.requestedBy }?.avatarKey, 40.dp)
+                    What(Modifier.weight(1f).padding(horizontal = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Btn(t["reject"], { decide(request.id, "reject") }, ghost = true, sm = true, enabled = !deciding)
+                        Btn(t["approve"], { decide(request.id, "approve") }, sm = true, enabled = !deciding)
+                    }
+                }
+            } else if (data.isOwner) {
                 // Two buttons beside the title would leave it a few letters' width in most languages.
                 GpCard(stretch = true, gap = 12.dp) {
                     What(Modifier.fillMaxWidth())
@@ -427,13 +352,18 @@ private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemptio
     }
 }
 
-/** A block of `.li` rows; shared by the home and ledger tabs. */
+/** A block of `.li` rows. [closed] has a line under the last one too, as where something follows them. */
 @Composable
-fun LedgerLines(env: Env, data: ServerData, entries: List<dev.theaddonn.goodpuppy.data.LedgerEntry>) {
+fun LedgerLines(
+    env: Env,
+    data: ServerData,
+    entries: List<dev.theaddonn.goodpuppy.data.LedgerEntry>,
+    closed: Boolean = true,
+) {
     val t = env.t
     val several = data.state.members.count { it.role == ROLE_PUPPY } > 1
     AnimatedItems(entries, { it.id }) { entry ->
-        Li {
+        Li(divider = closed || entry.id != entries.lastOrNull()?.id) {
             val who = if (several) {
                 " · " + (
                     data.state.members.firstOrNull {

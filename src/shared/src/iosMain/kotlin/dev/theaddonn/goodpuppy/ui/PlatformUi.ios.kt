@@ -2,6 +2,7 @@
 
 package dev.theaddonn.goodpuppy.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -99,3 +101,7 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
         }
     }
 }
+
+// A finger scrolls, and the page shows how far by itself.
+@Composable
+actual fun Scrollbar(state: ScrollState, modifier: Modifier) = Unit

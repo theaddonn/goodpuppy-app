@@ -225,7 +225,15 @@ class AppViewModel(
         request(onError = {}) { graph.api.updateLang(session.user.id, lang) }
     }
 
+    // ---- keys ----
+
+    /** Asked for by a desktop's keys, until the page that can do it has. */
+    var command by mutableStateOf<Command?>(null)
+
     private companion object {
         const val KEY_PROGRESS = "progress"
     }
 }
+
+/** [NEW] is a new reward in the shop and a new ledger entry elsewhere; [SEARCH] searches the ledger. */
+enum class Command { NEW, SEARCH }

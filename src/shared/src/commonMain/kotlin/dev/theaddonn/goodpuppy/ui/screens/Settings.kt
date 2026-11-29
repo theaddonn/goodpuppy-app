@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -63,6 +65,7 @@ import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PALETTES
+import dev.theaddonn.goodpuppy.ui.Pane
 import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
@@ -77,6 +80,7 @@ import dev.theaddonn.goodpuppy.ui.motion
 import dev.theaddonn.goodpuppy.ui.paletteAccent
 import dev.theaddonn.goodpuppy.ui.rememberNotificationPermissionRequest
 import dev.theaddonn.goodpuppy.ui.tap
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -381,6 +385,59 @@ private fun DesktopSettings(env: Env, options: DesktopOptions) {
     }
 }
 
+/** One of the parts of the settings, in the list down the side of a wide window. */
+@Composable
+private fun Category(title: String, on: Boolean, onClick: () -> Unit) {
+    val c = colors
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .tap(role = Role.Tab, feedback = PressFeedback.Row, onClick = onClick)
+            .background(if (on) c.chip else Color.Transparent, RoundedCornerShape(12.dp))
+            .semantics { selected = on }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Txt(title, font(15, if (on) 800 else 700, if (on) c.ghost else c.tx))
+    }
+}
+
+/** The desktop app's keys, which nothing else would tell of. */
+@Composable
+private fun Shortcuts(env: Env, pages: Int) {
+    val t = env.t
+    val key = if (env.graph.platform.name == "macOS") "⌘" else "Ctrl+"
+    Titled(t["keys_title"]) {
+        Group {
+            listOf(
+                t["key_pages"] to "${key}1 – $key$pages",
+                t["key_new"] to "${key}N",
+                t["search_ph"] to "${key}F",
+                t["tab_settings"] to "$key,",
+                t["refresh"] to "F5",
+                t["key_back"] to "Esc",
+                t["key_window"] to "${key}W",
+                t["tray_quit"] to "${key}Q",
+            ).forEach { (what, keys) ->
+                Row(
+                    Modifier.fillMaxWidth().background(colors.card).padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Txt(what, font(14, 700, colors.tx), Modifier.weight(1f))
+                    Txt(
+                        keys,
+                        font(13, 800, colors.sub),
+                        Modifier.border(1.dp, colors.bd, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val t = env.t
@@ -471,8 +528,8 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true, banner = banner) {
-        H1(t["settings_title"])
+    @Composable
+    fun Appearance() {
         Group {
             Part {
                 Txt(t["language"], font(14, 700, colors.tx))
@@ -481,7 +538,10 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Part { Modes(env) }
             Part { Swatches(env) }
         }
+    }
 
+    @Composable
+    fun GroupSettings() {
         Titled(t["pair_section"]) {
             Group {
                 if (owner) {
@@ -498,10 +558,16 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 Action(t["leave_group"], { leaving = true }, color = colors.dn)
             }
         }
+    }
 
+    @Composable
+    fun Hearing() {
         if (desktop == null) NotificationSettings(env) else DesktopSettings(env, desktop)
         LinkSettings(env)
+    }
 
+    @Composable
+    fun Account() {
         Titled(t["account_section"]) {
             Group {
                 Action(t["logout"], {
@@ -527,6 +593,44 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         Txt("GoodPuppy $APP_VERSION", font(13, 600, colors.sub), Modifier.align(Alignment.CenterHorizontally))
     }
 
+    if (windowClass().wide) {
+        val parts = buildList<kotlin.Pair<String, @Composable () -> Unit>> {
+            add(t["mode_title"] to { Titled(t["mode_title"]) { Appearance() } })
+            add(t["pair_section"] to { GroupSettings() })
+            add(t["notif_section"] to { Hearing() })
+            add(t["account_section"] to { Account() })
+            if (desktop != null) add(t["keys_title"] to { Shortcuts(env, mainTabs(data.state.members.size).size) })
+        }
+        var chosen by rememberSaveable { mutableIntStateOf(0) }
+        Pane(t["settings_title"], width = 880.dp, banner = banner) {
+            BoxWithConstraints {
+                if (maxWidth >= 600.dp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Column(Modifier.width(200.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            parts.forEachIndexed { index, (title, _) ->
+                                Category(title, index == chosen) { chosen = index }
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            parts.getOrNull(chosen)?.second?.invoke()
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { parts.forEach { it.second() } }
+                }
+            }
+        }
+    } else {
+        Screen(tabs = true, banner = banner) {
+            H1(t["settings_title"])
+            Appearance()
+            GroupSettings()
+            Hearing()
+            Account()
+            if (desktop != null) Shortcuts(env, mainTabs(data.state.members.size).size)
+        }
+    }
+
     Sheet(naming && owner, t["names_title"], { naming = false }) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field(t["currency_label"]) {
@@ -536,6 +640,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                     maxLength = 20,
                     label = t["currency_label"],
                     onImeAction = enterNames,
+                    autoFocus = true,
                 )
                 Hint(t["currency_hint"])
             }
@@ -573,9 +678,15 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             P(t["delete_hint"])
             Field(t["password"]) {
-                Input(password, {
-                    password = it
-                }, password = true, imeAction = ImeAction.Done, onImeAction = ::deleteAccount, label = t["password"])
+                Input(
+                    password,
+                    { password = it },
+                    password = true,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::deleteAccount,
+                    label = t["password"],
+                    autoFocus = true,
+                )
             }
             Btn(t["delete_confirm"], ::deleteAccount, Modifier.fillMaxWidth(), enabled = !busy)
         }

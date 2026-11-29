@@ -1,22 +1,31 @@
 package dev.theaddonn.goodpuppy.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -33,6 +42,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,16 +61,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-private fun statusTop() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+internal fun statusTop() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 @Composable
 fun navBottom() = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -65,7 +80,7 @@ fun navBottom() = WindowInsets.navigationBars.asPaddingValues().calculateBottomP
 /**
  * `.screen`: a scrolling, centred column at most 480 wide. Anything in [bottom] is what follows the
  * website's `.grow` spacer, pushed to the end of the viewport. With [onRefresh], pulling the page down
- * from its top reloads it.
+ * from its top reloads it. In a wide window a form or a welcome is one framed column in the middle.
  */
 @Composable
 fun Screen(
@@ -76,6 +91,11 @@ fun Screen(
     banner: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // A splash or an error has too little in it to need a frame.
+    if (!tabs && !(centered && bottom == null) && windowClass().wide) {
+        FramedScreen(bottom, onRefresh, banner, content)
+        return
+    }
     val pull = onRefresh?.let { rememberPullState(it) }
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
     BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
@@ -117,9 +137,55 @@ fun Screen(
     }
 }
 
+/** Stretched from the top of a big window to its bottom, a phone's screen would fall apart. */
+@Composable
+private fun FramedScreen(
+    bottom: (@Composable ColumnScope.() -> Unit)?,
+    onRefresh: (suspend () -> Unit)?,
+    banner: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val pull = onRefresh?.let { rememberPullState(it) }
+    val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
+        val viewport = maxHeight
+        val scroll = rememberScrollState()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .heightIn(min = viewport)
+                .padding(start = 24.dp, end = 24.dp, top = 24.dp + statusTop(), bottom = 24.dp + navBottom()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = 496.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, colors.bd, RoundedCornerShape(32.dp))
+                    .padding(32.dp),
+            ) {
+                banner()
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+                if (bottom != null) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = bottom,
+                    )
+                }
+            }
+        }
+        Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        if (pull != null) PullIndicator(pull, top = statusTop())
+    }
+}
+
 // ---- tab bar ----
 
-data class Tab(val id: String, val label: String)
+/** [badge] counts what is waiting for an answer there. */
+data class Tab(val id: String, val label: String, val badge: Int = 0)
 
 @Composable
 fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -145,7 +211,7 @@ fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifie
 
 /** The pill grows out from behind a newly chosen tab's icon, and the icon hops. */
 @Composable
-private fun TabItem(tab: Tab, active: Boolean, onSelect: (String) -> Unit, modifier: Modifier) {
+internal fun TabItem(tab: Tab, active: Boolean, onSelect: (String) -> Unit, modifier: Modifier) {
     val c = colors
     val chosen = amount(active, 220)
     val tint = lerp(c.sub, c.ghost, chosen)
@@ -198,21 +264,23 @@ private fun TabItem(tab: Tab, active: Boolean, onSelect: (String) -> Unit, modif
                     scaleY = hop.value
                 },
             ) { TabIcon(tab.id, filled = active, tint = tint, behind = c.chip) }
+            if (tab.badge > 0) Badge(tab.badge, Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = (-4).dp))
         }
         Txt(tab.label, font(12, if (active) 800 else 700, tint), maxLines = 1)
     }
 }
 
-// ---- bottom sheet ----
+// ---- sheet and dialog ----
 
 class SheetSpec(val title: () -> String, val onClose: () -> Unit, val content: @Composable ColumnScope.() -> Unit) {
-    /** False once the screen no longer wants it. It is still drawn while it slides away. */
+    /** False once the screen no longer wants it. It is still drawn while it leaves. */
     var open by mutableStateOf(true)
 }
 
 /** Sheets are declared by screens but drawn at the root, above the tab bar. */
 val LocalSheetHost = compositionLocalOf<MutableState<SheetSpec?>> { mutableStateOf(null) }
 
+/** A form over the page: a sheet from the bottom of a phone, a dialog in the middle of a wide window. */
 @Composable
 fun Sheet(open: Boolean, title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     if (!open) return
@@ -234,7 +302,7 @@ fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
     AppBackHandler(enabled = open, onBack = spec.onClose)
     val moving = LocalMotion.current
     val focus = LocalFocusManager.current
-    // 0 out of sight, 1 fully up.
+    // 0 out of sight, 1 fully there.
     val progress = remember { Animatable(if (moving) 0f else 1f) }
     LaunchedEffect(open) {
         if (open) {
@@ -250,20 +318,37 @@ fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
     // get a desktop's pointing hand; what is in the sheet must.
     val desktop = LocalDesktop.current
     CompositionLocalProvider(LocalDesktop provides false) {
-        SheetParts(spec, open, { progress.value }) { CompositionLocalProvider(LocalDesktop provides desktop, it) }
+        SheetParts(spec, open, desktop, { progress.value }) {
+            CompositionLocalProvider(LocalDesktop provides desktop, it)
+        }
     }
 }
 
-/** [progress] runs from 0, out of sight, to 1, fully up. */
+/** [progress] runs from 0, out of sight, to 1, fully there. */
 @Composable
 private fun SheetParts(
     spec: SheetSpec,
     open: Boolean,
+    desktop: Boolean,
     progress: () -> Float,
     inside: @Composable (@Composable () -> Unit) -> Unit,
 ) {
-    val c = colors
+    val dialog = windowClass().wide
+    // A desktop's keyboard is taken off the page underneath and kept in here while the sheet is open. Not
+    // on phones: their return key and a closing sheet clear the focus to put the keyboard away.
+    val focus = remember { FocusRequester() }
+    val kept = if (desktop) {
+        Modifier
+            .focusRequester(focus)
+            .focusProperties { onExit = { if (spec.open) cancelFocusChange() } }
+            .focusGroup()
+    } else {
+        Modifier
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Asked for in here, where the body is composed, and ahead of it, so that a field which takes
+        // the focus for itself has the last word.
+        if (desktop) LaunchedEffect(Unit) { focus.requestFocus() }
         val limit = maxHeight * 0.9f
         Box(
             Modifier
@@ -281,24 +366,107 @@ private fun SheetParts(
                     },
                 ),
         )
-        val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .heightIn(max = limit)
-                .graphicsLayer { translationY = (1f - progress()) * size.height }
-                .background(c.bg, shape)
-                .tap(feedback = null) {}
-                .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp + navBottom())
-                .semantics { paneTitle = spec.title() },
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Txt(spec.title(), font(20, 800, c.tx))
-            val column = this
-            inside { spec.content(column) }
+        if (dialog) {
+            DialogBody(spec, limit, progress, kept, inside)
+        } else {
+            BottomBody(spec, limit, progress, kept, inside)
         }
+    }
+}
+
+@Composable
+private fun BoxScope.DialogBody(
+    spec: SheetSpec,
+    limit: Dp,
+    progress: () -> Float,
+    kept: Modifier,
+    inside: @Composable (@Composable () -> Unit) -> Unit,
+) {
+    val c = colors
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
+            .align(Alignment.Center)
+            .padding(24.dp)
+            .widthIn(max = 460.dp)
+            .fillMaxWidth()
+            .heightIn(max = limit)
+            .graphicsLayer {
+                alpha = progress()
+                scaleX = 0.96f + 0.04f * progress()
+                scaleY = scaleX
+            }
+            .background(c.bg, shape)
+            .border(1.dp, c.bd, shape)
+            .tap(feedback = null) {}
+            .then(kept)
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+            .semantics { paneTitle = spec.title() },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        val column = this
+        inside {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Txt(spec.title(), font(20, 800, c.tx), Modifier.weight(1f))
+                IconButton(Icon.CLOSE, "Cerrar / Close", spec.onClose, size = 32.dp, tint = c.sub)
+            }
+            spec.content(column)
+        }
+    }
+}
+
+/** How far down the sheet has to be dragged by its head to be let go of. */
+private val DISMISS = 96.dp
+
+@Composable
+private fun BoxScope.BottomBody(
+    spec: SheetSpec,
+    limit: Dp,
+    progress: () -> Float,
+    kept: Modifier,
+    inside: @Composable (@Composable () -> Unit) -> Unit,
+) {
+    val c = colors
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    var pulled by remember { mutableFloatStateOf(0f) }
+    val far = with(LocalDensity.current) { DISMISS.toPx() }
+    val drag = rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) }
+    Column(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .heightIn(max = limit)
+            .graphicsLayer { translationY = (1f - progress()) * size.height + pulled }
+            .background(c.bg, shape)
+            .tap(feedback = null) {}
+            .then(kept)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp + navBottom())
+            .semantics { paneTitle = spec.title() },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // The head is what the sheet is dragged by; the rest of it scrolls.
+        Column(
+            Modifier.fillMaxWidth().draggable(
+                drag,
+                Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    if (pulled > far || velocity > 1200f) {
+                        spec.onClose()
+                    } else {
+                        animate(pulled, 0f) { value, _ -> pulled = value }
+                    }
+                },
+            ),
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp, 4.dp).background(c.bd, CircleShape))
+            }
+            Txt(spec.title(), font(20, 800, c.tx))
+        }
+        val column = this
+        inside { spec.content(column) }
     }
 }

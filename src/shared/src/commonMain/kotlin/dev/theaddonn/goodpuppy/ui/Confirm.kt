@@ -27,6 +27,7 @@ fun Confirm(
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
+                .trackPointer()
                 .widthIn(max = 400.dp)
                 .fillMaxWidth()
                 .popIn(0.92f)

@@ -14,6 +14,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -32,6 +33,7 @@ import java.awt.EventQueue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Renders offscreen; nothing appears on any display. */
@@ -40,6 +42,10 @@ private fun ImageComposeScene.frames(count: Int) {
         EventQueue.invokeAndWait { render(System.nanoTime()) }
         Thread.sleep(16)
     }
+}
+
+private class Resumed : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
 }
 
 class PullToRefreshTest {
@@ -86,10 +92,6 @@ class PullToRefreshTest {
 class SettingsRenderTest {
     private val url = System.getenv("GP_MOCK_URL")
 
-    private class Owner : LifecycleOwner {
-        override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-    }
-
     private fun render(name: String, platform: FakePlatform, lang: String) {
         check("goodpuppy.app" !in url!!) { "Mock only." }
         val graph = Graph(platform, url)
@@ -101,7 +103,7 @@ class SettingsRenderTest {
         lateinit var scene: ImageComposeScene
         EventQueue.invokeAndWait {
             scene = ImageComposeScene(440, 1900, Density(1f)) {
-                CompositionLocalProvider(LocalLifecycleOwner provides Owner()) { Root(vm) }
+                CompositionLocalProvider(LocalLifecycleOwner provides Resumed()) { Root(vm) }
             }
         }
         try {
@@ -128,5 +130,69 @@ class SettingsRenderTest {
         render("settings-desktop-en", FakePlatform(), "en")
         render("settings-desktop-bare", FakePlatform(FakeOptions(false, false, false, false, false)), "en")
         render("settings-phone", FakePlatform(desktop = null), "en")
+    }
+}
+
+/**
+ * The signed-in app at each class of window, got about by its keys, against tools/mock-server. Skipped
+ * unless GP_MOCK_URL is set.
+ */
+class NavigationRenderTest {
+    private val url = System.getenv("GP_MOCK_URL")
+
+    private fun use(width: Int, height: Int) {
+        check("goodpuppy.app" !in url!!) { "Mock only." }
+        val options = FakeOptions()
+        val graph = Graph(FakePlatform(options), url)
+        graph.prefs.updateSettings { it.copy(lang = "en", langChosen = true) }
+        runBlocking { graph.api.login("owner@test.local", "password123") }
+        val vm = AppViewModel(graph, SavedStateHandle())
+        vm.reset(Route.Main())
+        val shell = Shell(vm, options, WindowState(), hidden = false, trayThere = { false }, quit = {})
+        lateinit var scene: ImageComposeScene
+        EventQueue.invokeAndWait {
+            scene = ImageComposeScene(width, height, Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides Resumed()) { Root(vm) }
+            }
+        }
+        try {
+            var waited = 0
+            while (graph.engine.data.value == null && waited++ < 100) scene.frames(5)
+            assertTrue(graph.engine.data.value != null, "the mock was read")
+
+            fun press(shortcut: Shortcut) {
+                EventQueue.invokeAndWait { shell.carryOut(shortcut) }
+                scene.frames(30)
+            }
+            press(Shortcut.PAGE_2)
+            assertEquals(Route.Main("ledger"), vm.route)
+            press(Shortcut.PAGE_3)
+            assertEquals(Route.Main("shop"), vm.route)
+            // The shop's own new reward, then an entry from anywhere else.
+            press(Shortcut.NEW)
+            assertNull(vm.command, "the shop took it")
+            press(Shortcut.SEARCH)
+            assertEquals(Route.Main("ledger"), vm.route)
+            assertNull(vm.command, "the ledger took it")
+            press(Shortcut.PAGE_1)
+            assertEquals(Route.Main("home"), vm.route)
+            press(Shortcut.NEW)
+            assertNull(vm.command)
+            press(Shortcut.SETTINGS)
+            assertEquals(Route.Main("settings"), vm.route)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `the keys get around at every size`() {
+        if (url == null) {
+            println("GP_MOCK_URL is not set; skipped")
+            return
+        }
+        use(1280, 800)
+        use(760, 700)
+        use(440, 760)
     }
 }

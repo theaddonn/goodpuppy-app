@@ -299,6 +299,7 @@ fun ProfileScreen(env: Env) {
                 maxLength = 40,
                 capitalization = KeyboardCapitalization.Words,
                 label = t["your_name"],
+                autoFocus = true,
             )
         }
         Field(t["pick_avatar"]) {
@@ -398,6 +399,7 @@ fun AccountScreen(env: Env) {
                     },
                     placeholder = "tu@correo.com",
                     keyboard = KeyboardType.Email,
+                    autoFocus = true,
                     imeAction = ImeAction.Next,
                     label = t["email"],
                 )
@@ -469,7 +471,7 @@ fun LoginScreen(env: Env) {
             Field(t["email"]) {
                 Input(email, {
                     email = it
-                }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"])
+                }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"], autoFocus = true)
             }
             Field(t["password"]) {
                 Input(password, {

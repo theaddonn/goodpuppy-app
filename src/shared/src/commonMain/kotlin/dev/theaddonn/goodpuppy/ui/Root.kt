@@ -204,11 +204,14 @@ private fun Page(shown: Env, route: Route) {
 private fun BoxScope.Toast(message: String) {
     val shown = latest(message.ifEmpty { null })
     val moving = LocalMotion.current
+    // In a wide window there is no tab bar to stay above, and a corner is out of the way.
+    val wide = windowClass().wide
     AnimatedVisibility(
         visible = message.isNotEmpty(),
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp + navBottom()),
+            .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
+            .padding(start = 16.dp, end = 24.dp.takeIf { wide } ?: 16.dp)
+            .padding(bottom = (if (wide) 24.dp else 96.dp) + navBottom()),
         enter = if (moving) {
             fadeIn(tween(180)) + slideInVertically(tween(320, easing = Arrive)) { it }
         } else {
@@ -222,10 +225,10 @@ private fun BoxScope.Toast(message: String) {
     ) {
         Txt(
             shown.orEmpty(),
-            font(16, 700, colors.bg).copy(textAlign = TextAlign.Center),
+            font(16, 700, colors.bg).copy(textAlign = if (wide) TextAlign.Start else TextAlign.Center),
             Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
+                .widthIn(max = if (wide) 360.dp else 440.dp)
+                .then(if (wide) Modifier else Modifier.fillMaxWidth())
                 .background(colors.tx, RoundedCornerShape(16.dp))
                 .padding(horizontal = 18.dp, vertical = 14.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

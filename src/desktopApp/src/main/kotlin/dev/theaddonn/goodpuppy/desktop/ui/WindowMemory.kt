@@ -14,9 +14,9 @@ import java.awt.Rectangle
 const val MIN_WIDTH = 360
 const val MIN_HEIGHT = 560
 
-/** Shaped like a phone: the pages are at most 480 wide. */
-private const val DEFAULT_WIDTH = 440
-private const val DEFAULT_HEIGHT = 820
+/** Room for the sidebar and two columns beside it. */
+private const val DEFAULT_WIDTH = 1180
+private const val DEFAULT_HEIGHT = 780
 
 private const val KEY_WINDOW = "window"
 
@@ -38,8 +38,11 @@ fun restoreBounds(saved: String?, screens: List<Rectangle>): Bounds {
     val width = parts.getOrNull(0)?.toIntOrNull()
     val height = parts.getOrNull(1)?.toIntOrNull()
     if (width == null || height == null) {
-        val room = screens.firstOrNull()?.height ?: DEFAULT_HEIGHT
-        return Bounds(DEFAULT_WIDTH, DEFAULT_HEIGHT.coerceAtMost(room).coerceAtLeast(MIN_HEIGHT))
+        val main = screens.firstOrNull()
+        return Bounds(
+            DEFAULT_WIDTH.coerceAtMost(main?.width ?: DEFAULT_WIDTH).coerceAtLeast(MIN_WIDTH),
+            DEFAULT_HEIGHT.coerceAtMost(main?.height ?: DEFAULT_HEIGHT).coerceAtLeast(MIN_HEIGHT),
+        )
     }
     val x = parts.getOrNull(2)?.toIntOrNull()
     val y = parts.getOrNull(3)?.toIntOrNull()

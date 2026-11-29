@@ -1,10 +1,14 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,13 +34,19 @@ import dev.theaddonn.goodpuppy.ui.Cd
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
 import dev.theaddonn.goodpuppy.ui.Chip
+import dev.theaddonn.goodpuppy.ui.Command
 import dev.theaddonn.goodpuppy.ui.Confirm
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
+import dev.theaddonn.goodpuppy.ui.Grid
 import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.P
+import dev.theaddonn.goodpuppy.ui.PageEffect
+import dev.theaddonn.goodpuppy.ui.Pane
+import dev.theaddonn.goodpuppy.ui.Panel
 import dev.theaddonn.goodpuppy.ui.Pp
+import dev.theaddonn.goodpuppy.ui.RefreshButton
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Sheet
@@ -46,6 +56,7 @@ import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.latest
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -54,15 +65,6 @@ private fun PageHeading(title: String, sub: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         H1(title)
         P(sub)
-    }
-}
-
-@Composable
-fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
-    val t = env.t
-    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
-        PageHeading(t["ledger_title"], t["ledger_sub"])
-        if (data.ledger.isEmpty()) P(t["no_moves"]) else LedgerLines(env, data, data.ledger)
     }
 }
 
@@ -141,50 +143,72 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            H1(t["shop_title"])
-            if (!owner) Chip { Pp(counted(balance), it, t.currency) }
+    val wide = windowClass().wide
+    PageEffect(vm.command) {
+        if (vm.command == Command.NEW && owner) {
+            vm.command = null
+            edit(null)
         }
-        if (owner) Btn(t["new_reward"], { edit(null) }, Modifier.fillMaxWidth())
-        if (rewards.isEmpty()) {
-            P(t["no_rewards"])
+    }
+
+    @Composable
+    fun Card(reward: Reward, modifier: Modifier, fill: Boolean) = RewardCard(env, data, reward, modifier, fill) {
+        if (owner) {
+            Btn(t["edit_reward"], { edit(reward) }, ghost = true, sm = true)
         } else {
-            AnimatedItems(rewards, { it.id }, gap = 12.dp) { reward ->
-                Cd {
-                    val note = reward.description + if (reward.active) "" else " · " + t["inactive"]
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        TitleSmall(reward.title, note)
-                        val waiting = if (owner) 0 else waiting(reward)
-                        if (waiting > 0) Txt(pendingText(env, waiting), font(13, 800, colors.sub))
+            val short = reward.cost - balance
+            Btn(
+                t["canjear"],
+                { asking = reward.id },
+                sm = true,
+                enabled = data.isActive && short <= 0 && !vm.isSending(redeemKey(reward)),
+                content = if (short <= 0) {
+                    null
+                } else {
+                    { style ->
+                        Txt(t["missing"] + " ", style)
+                        Pp(short, style, t.currency)
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip { Pp(reward.cost, it, t.currency) }
-                        if (owner) {
-                            Btn(t["edit_reward"], { edit(reward) }, ghost = true, sm = true)
-                        } else {
-                            val short = reward.cost - balance
-                            Btn(
-                                t["canjear"],
-                                { asking = reward.id },
-                                sm = true,
-                                enabled = data.isActive && short <= 0 && !vm.isSending(redeemKey(reward)),
-                                content = if (short <= 0) {
-                                    null
-                                } else {
-                                    { style ->
-                                        Txt(t["missing"] + " ", style)
-                                        Pp(short, style, t.currency)
-                                    }
-                                },
-                            )
-                        }
-                    }
+                },
+            )
+        }
+    }
+
+    if (wide) {
+        Pane(
+            t["shop_title"],
+            onRefresh = env::refresh,
+            banner = banner,
+            actions = {
+                RefreshButton(env)
+                if (owner) {
+                    Btn(t["new_reward"], { edit(null) }, sm = true)
+                } else {
+                    Chip { Pp(counted(balance), it, t.currency) }
                 }
+            },
+        ) {
+            if (rewards.isEmpty()) {
+                P(t["no_rewards"])
+            } else {
+                Grid(rewards, min = 260.dp, key = { it.id }) { reward, modifier -> Card(reward, modifier, true) }
+            }
+        }
+    } else {
+        Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                H1(t["shop_title"])
+                if (!owner) Chip { Pp(counted(balance), it, t.currency) }
+            }
+            if (owner) Btn(t["new_reward"], { edit(null) }, Modifier.fillMaxWidth())
+            if (rewards.isEmpty()) {
+                P(t["no_rewards"])
+            } else {
+                AnimatedItems(rewards, { it.id }, gap = 12.dp) { reward -> Card(reward, Modifier, false) }
             }
         }
     }
@@ -204,6 +228,7 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next,
                     label = t["reward_title"],
+                    autoFocus = true,
                 )
             }
             Field(t["reward_desc"]) {
@@ -257,35 +282,91 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     }
 }
 
+/** A reward, what it costs and, at its foot, what can be done with it. [fill] takes a grid cell's height. */
 @Composable
-fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
+private fun RewardCard(
+    env: Env,
+    data: ServerData,
+    reward: Reward,
+    modifier: Modifier,
+    fill: Boolean,
+    action: @Composable () -> Unit,
+) {
+    val t = env.t
+    val waiting = if (data.isOwner) 0 else data.requests.count { it.requestedBy == env.myId && it.isFor(reward) }
+    Column(
+        modifier.fillMaxWidth().background(colors.card, RoundedCornerShape(20.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val note = listOf(reward.description, if (reward.active) "" else t["inactive"])
+                .filter { it.isNotEmpty() }
+                .joinToString(" · ")
+            TitleSmall(reward.title, note, Modifier.weight(1f))
+            Chip { Pp(reward.cost, it, t.currency) }
+        }
+        // Every card of a row is as tall as the tallest: what can be done stays level along their feet.
+        if (fill) Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(end = 12.dp)) {
+                if (waiting > 0) Txt(pendingText(env, waiting), font(13, 800, colors.sub))
+            }
+            action()
+        }
+    }
+}
+
+@Composable
+fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit, points: PointsForm) {
     val t = env.t
     val vm = env.vm
     val owner = data.isOwner
     var promoting by remember { mutableStateOf<Member?>(null) }
 
-    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
-        PageHeading(t["puppies_title"], t["members_sub"])
-        if (!owner) P(t["owners_only"], small = true)
-        AnimatedItems(data.state.members, { it.id }, gap = 12.dp) { member ->
-            Cd {
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Avatar(member.avatarKey, 48.dp)
-                    TitleSmall(member.name, t.role(member.role))
-                }
-                if (member.role == ROLE_PUPPY) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip { Pp(counted(member.balance), it, t.currency) }
-                        if (owner) Btn(t["promote"], { promoting = member }, ghost = true, sm = true)
+    @Composable
+    fun Invite(modifier: Modifier = Modifier, sm: Boolean = false) =
+        Btn(t["invite_someone"], { vm.push(Route.Invite(add = true)) }, modifier, sm = sm)
+
+    if (windowClass().wide) {
+        Pane(
+            t["puppies_title"],
+            subtitle = t["members_sub"],
+            onRefresh = env::refresh,
+            banner = banner,
+            actions = {
+                RefreshButton(env)
+                if (owner) Invite(sm = true)
+            },
+        ) {
+            if (!owner) P(t["owners_only"], small = true)
+            Grid(data.state.members, min = 260.dp, key = { it.id }) { member, modifier ->
+                MemberCard(env, data, member, points, modifier) { promoting = member }
+            }
+        }
+    } else {
+        Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
+            PageHeading(t["puppies_title"], t["members_sub"])
+            if (!owner) P(t["owners_only"], small = true)
+            AnimatedItems(data.state.members, { it.id }, gap = 12.dp) { member ->
+                Cd {
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(member.avatarKey, 48.dp)
+                        TitleSmall(member.name, t.role(member.role))
+                    }
+                    if (member.role == ROLE_PUPPY) {
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip { Pp(counted(member.balance), it, t.currency) }
+                            if (owner) Btn(t["promote"], { promoting = member }, ghost = true, sm = true)
+                        }
                     }
                 }
             }
+            if (owner) Invite(Modifier.fillMaxWidth())
         }
-        if (owner) Btn(t["invite_someone"], { vm.push(Route.Invite(add = true)) }, Modifier.fillMaxWidth())
     }
 
     promoting?.let { member ->
@@ -294,6 +375,40 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 env.graph.engine.act { it.action("members/promote", buildJsonObject { put("user_id", member.id) }) }
                 vm.showToast(vm.strings["promoted"])
             }
+        }
+    }
+}
+
+@Composable
+private fun MemberCard(
+    env: Env,
+    data: ServerData,
+    member: Member,
+    points: PointsForm,
+    modifier: Modifier,
+    onPromote: () -> Unit,
+) {
+    val t = env.t
+    val puppy = member.role == ROLE_PUPPY
+    Panel(modifier, gap = 14.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Avatar(member.avatarKey, 72.dp)
+            Txt(member.name, font(18, 800, colors.tx), Modifier.padding(top = 10.dp))
+            Txt(t.role(member.role), font(13, 600, colors.sub))
+            if (puppy) {
+                Chip(Modifier.padding(top = 10.dp)) { Pp(counted(member.balance), it, t.currency) }
+            }
+        }
+        if (puppy && data.isOwner) {
+            Spacer(Modifier.weight(1f))
+            Btn(
+                t["add_points"],
+                { points.open(member.id) },
+                Modifier.fillMaxWidth(),
+                sm = true,
+                enabled = data.isActive,
+            )
+            Btn(t["promote"], onPromote, Modifier.fillMaxWidth(), ghost = true, sm = true)
         }
     }
 }

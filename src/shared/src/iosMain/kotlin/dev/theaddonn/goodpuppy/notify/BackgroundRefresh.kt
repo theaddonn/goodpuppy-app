@@ -17,7 +17,7 @@ import platform.Foundation.dateWithTimeIntervalSinceNow
 private const val REFRESH_TASK = "dev.theaddonn.goodpuppy.refresh"
 
 /** The earliest the next check may run; iOS decides when, often much later. */
-private const val INTERVAL_SECONDS = 15.0 * 60
+private const val INTERVAL_SECONDS = 5.0 * 60
 
 /** The periodic check while the app is closed. */
 internal object BackgroundRefresh {

@@ -110,13 +110,27 @@ fun Modifier.tap(
     role: Role = Role.Button,
     feedback: PressFeedback? = PressFeedback.Button,
     onClick: () -> Unit,
-): Modifier = hand(enabled).clickable(
+): Modifier = hand(enabled).returnable().clickable(
     interactionSource = remember { MutableInteractionSource() },
     indication = feedback,
     enabled = enabled,
     role = role,
     onClick = onClick,
 )
+
+/** Notes when it has the focus, for [Focused]. */
+@Composable
+private fun Modifier.returnable(): Modifier {
+    if (!LocalDesktop.current) return this
+    val requester = remember { FocusRequester() }
+    return focusRequester(requester).onFocusChanged {
+        if (it.isFocused) {
+            Focused.item = requester
+        } else if (Focused.item === requester) {
+            Focused.item = null
+        }
+    }
+}
 
 @Composable
 fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =

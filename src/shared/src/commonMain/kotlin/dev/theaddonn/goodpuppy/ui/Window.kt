@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +73,14 @@ fun shortWindow(): Boolean {
  */
 object KeyboardNav {
     var active by mutableStateOf(false)
+}
+
+/**
+ * What on a desktop has the focus, so that a dialog can hand it back to what opened it. Without that the
+ * keyboard would start again at the top of the window.
+ */
+object Focused {
+    var item: FocusRequester? = null
 }
 
 /** Ends [KeyboardNav] at the first press of a pointer. */

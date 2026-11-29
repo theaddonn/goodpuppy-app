@@ -278,6 +278,9 @@ internal fun TabItem(tab: Tab, active: Boolean, onSelect: (String) -> Unit, modi
 class SheetSpec(val title: () -> String, val onClose: () -> Unit, val content: @Composable ColumnScope.() -> Unit) {
     /** False once the screen no longer wants it. It is still drawn while it leaves. */
     var open by mutableStateOf(true)
+
+    /** What had a desktop's focus when it opened. */
+    var opener: FocusRequester? = null
 }
 
 /** Sheets are declared by screens but drawn at the root, above the tab bar. */
@@ -295,6 +298,7 @@ fun Sheet(open: Boolean, title: String, onClose: () -> Unit, content: @Composabl
         // There is one place for them. One that is pushed out of it is closed, so that it can be opened again.
         host.value?.takeIf { it.open }?.onClose?.invoke()
         val spec = SheetSpec({ latestTitle }, { latestClose() }, { latestContent() })
+        spec.opener = Focused.item
         host.value = spec
         onDispose { spec.open = false }
     }
@@ -315,6 +319,8 @@ fun SheetLayer(spec: SheetSpec, close: String, onGone: () -> Unit) {
         } else {
             // Puts the keyboard away as the sheet goes, not after.
             focus.clearFocus()
+            // A desktop's keyboard goes back to where it was. It may be gone, with what was deleted.
+            spec.opener?.let { runCatching { it.requestFocus() } }
             if (moving) progress.animateTo(0f, tween(200, easing = Leave))
             onGone()
         }

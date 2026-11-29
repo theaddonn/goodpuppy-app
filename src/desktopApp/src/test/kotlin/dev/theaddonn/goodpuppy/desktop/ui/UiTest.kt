@@ -8,8 +8,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
@@ -22,6 +26,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.theaddonn.goodpuppy.Graph
 import dev.theaddonn.goodpuppy.ui.AppViewModel
+import dev.theaddonn.goodpuppy.ui.Focused
 import dev.theaddonn.goodpuppy.ui.LocalDesktop
 import dev.theaddonn.goodpuppy.ui.PullState
 import dev.theaddonn.goodpuppy.ui.Root
@@ -33,7 +38,10 @@ import java.awt.EventQueue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Renders offscreen; nothing appears on any display. */
@@ -140,7 +148,8 @@ class SettingsRenderTest {
 class NavigationRenderTest {
     private val url = System.getenv("GP_MOCK_URL")
 
-    private fun use(width: Int, height: Int) {
+    /** An Owner's signed-in app in a window of this size, its home loaded. */
+    private fun owner(width: Int, height: Int, use: ImageComposeScene.(AppViewModel, Shell) -> Unit) {
         check("goodpuppy.app" !in url!!) { "Mock only." }
         val options = FakeOptions()
         val graph = Graph(FakePlatform(options), url)
@@ -159,10 +168,17 @@ class NavigationRenderTest {
             var waited = 0
             while (graph.engine.data.value == null && waited++ < 100) scene.frames(5)
             assertTrue(graph.engine.data.value != null, "the mock was read")
+            scene.use(vm, shell)
+        } finally {
+            scene.close()
+        }
+    }
 
+    private fun use(width: Int, height: Int) {
+        owner(width, height) { vm, shell ->
             fun press(shortcut: Shortcut) {
                 EventQueue.invokeAndWait { shell.carryOut(shortcut) }
-                scene.frames(30)
+                frames(30)
             }
             press(Shortcut.PAGE_2)
             assertEquals(Route.Main("ledger"), vm.route)
@@ -178,7 +194,7 @@ class NavigationRenderTest {
             assertNull(vm.command)
             // Leaving the page by other means takes its form along, and frees the keys.
             EventQueue.invokeAndWait { vm.selectTab("home") }
-            scene.frames(30)
+            frames(30)
             assertEquals(0, vm.modals)
             press(Shortcut.SEARCH)
             assertEquals(Route.Main("ledger"), vm.route)
@@ -190,8 +206,34 @@ class NavigationRenderTest {
             assertEquals(1, vm.modals, "an entry to be written")
             press(Shortcut.SETTINGS)
             assertEquals(Route.Main("home"), vm.route)
-        } finally {
-            scene.close()
+        }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun `a closed dialog hands the focus back`() {
+        if (url == null) {
+            println("GP_MOCK_URL is not set; skipped")
+            return
+        }
+        owner(1280, 800) { vm, shell ->
+            repeat(2) {
+                EventQueue.invokeAndWait { sendKeyEvent(KeyEvent(Key.Tab, KeyEventType.KeyDown)) }
+                frames(5)
+            }
+            val opener = assertNotNull(Focused.item, "the keyboard is on something")
+            EventQueue.invokeAndWait { shell.carryOut(Shortcut.NEW) }
+            frames(30)
+            assertEquals(1, vm.modals)
+            assertNotEquals(opener, Focused.item, "the dialog has the keyboard")
+            // A click beside the dialog closes it.
+            EventQueue.invokeAndWait {
+                sendPointerEvent(PointerEventType.Press, Offset(8f, 8f))
+                sendPointerEvent(PointerEventType.Release, Offset(8f, 8f))
+            }
+            frames(30)
+            assertEquals(0, vm.modals)
+            assertSame(opener, Focused.item)
         }
     }
 

@@ -149,26 +149,36 @@ private fun ColumnScope.Doing(env: Env, data: ServerData, points: PointsForm) {
 @Composable
 private fun ColumnScope.Seen(env: Env, data: ServerData) {
     val t = env.t
-    Panel(
-        title = t["last_moves"],
-        gap = 4.dp,
-        action = { Link(t["see_all"], { env.vm.selectTab("ledger") }, padding = 6.dp) },
-    ) {
-        val recent = data.ledger.take(8)
-        if (recent.isEmpty()) P(t["no_moves"]) else Column { LedgerLines(env, data, recent, closed = false) }
+    // Starts as what is on the left does, so that the two columns are level: an Owner's with a heading
+    // over its cards, a puppy's with the card of their points.
+    val recent = data.ledger.take(8)
+    val seeAll = @Composable { Link(t["see_all"], { env.vm.selectTab("ledger") }, padding = 0.dp) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (data.isOwner) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Section(t["last_moves"], Modifier.weight(1f))
+                seeAll()
+            }
+        }
+        Panel(title = if (data.isOwner) "" else t["last_moves"], gap = 4.dp, action = { seeAll() }) {
+            if (recent.isEmpty()) P(t["no_moves"]) else Column { LedgerLines(env, data, recent, closed = false) }
+        }
     }
 
     // The sidebar already lists them.
     if (windowClass() == WindowClass.EXPANDED) return
     val others = data.state.members.filter { it.id != env.myId }
-    Panel(title = t[if (data.state.members.size > 2) "group_section" else "partner_section"]) {
-        others.forEach { member ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Avatar(member.avatarKey, 40.dp)
-                TitleSmall(member.name, t.role(member.role))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section(t[if (data.state.members.size > 2) "group_section" else "partner_section"])
+        Panel {
+            others.forEach { member ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(member.avatarKey, 40.dp)
+                    TitleSmall(member.name, t.role(member.role))
+                }
             }
         }
     }

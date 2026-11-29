@@ -73,16 +73,19 @@ fun Pane(
             Modifier.fillMaxWidth().padding(top = statusTop()).height(HEADER).ruledBelow(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Row(
-                inner.fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Txt(title, font(22, 800, colors.tx), Modifier.semantics { heading() }, maxLines = 1)
-                    if (subtitle.isNotEmpty()) Txt(subtitle, font(13, 600, colors.sub), maxLines = 1)
+            Box(inner.fillMaxHeight()) {
+                // The actions end where the body does.
+                Row(
+                    Modifier.widthIn(max = width).fillMaxWidth().fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(title, font(22, 800, colors.tx), Modifier.semantics { heading() }, maxLines = 1)
+                        if (subtitle.isNotEmpty()) Txt(subtitle, font(13, 600, colors.sub), maxLines = 1)
+                    }
+                    actions()
                 }
-                actions()
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(pulling), contentAlignment = Alignment.TopCenter) {

@@ -167,7 +167,7 @@ fun LedgerTab(
         Pane(
             t["ledger_title"],
             subtitle = t["ledger_sub"],
-            width = 820.dp,
+            width = 880.dp,
             onRefresh = env::refresh,
             banner = banner,
             actions = {

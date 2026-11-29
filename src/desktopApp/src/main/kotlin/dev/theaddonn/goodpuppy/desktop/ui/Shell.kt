@@ -113,10 +113,10 @@ class Shell(
         if (tabs() != null) vm.command = command
     }
 
-    /** The tabs on screen; null while there is no navigation to use. */
+    /** The tabs on screen; null while there is no navigation to use, as under a dialog. */
     private fun tabs(): List<String>? {
         val state = vm.graph.engine.data.value?.state
-        if (vm.route !is Route.Main || state?.pair == null) return null
+        if (vm.modals > 0 || vm.route !is Route.Main || state?.pair == null) return null
         return mainTabs(state.members.size)
     }
 }

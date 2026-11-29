@@ -67,6 +67,7 @@ import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.ruledBelow
+import dev.theaddonn.goodpuppy.ui.shortWindow
 import dev.theaddonn.goodpuppy.ui.statusTop
 import dev.theaddonn.goodpuppy.ui.tap
 
@@ -117,7 +118,8 @@ internal fun Sidebar(
     val others = data.state.members.filter { it.id != env.myId }
     // The settings are not a row among the pages but the gear beside one's own name.
     val (settings, pages) = tabs.partition { it.id == SETTINGS }
-    Column(Modifier.width(SIDEBAR).fillMaxHeight().side()) {
+    // The width after the insets: a notch adds to the column rather than eating into it.
+    Column(Modifier.fillMaxHeight().side().width(SIDEBAR)) {
         Row(
             Modifier.fillMaxWidth().height(HEADER).ruledBelow().padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -233,25 +235,35 @@ private fun Me(env: Env, data: ServerData, settings: Tab, on: Boolean) {
     val hovered by pointer.collectIsHoveredAsState()
     val desktop = LocalDesktop.current
     val name = env.user?.name.orEmpty()
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
-            .hoverable(pointer)
-            .tap(role = Role.Tab, feedback = PressFeedback(corner = 0.dp)) { env.vm.selectTab(SETTINGS) }
-            .background(back)
-            .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-            .semantics {
-                selected = on
-                contentDescription = "$name, ${settings.label}"
+            .drawBehind {
+                val y = 0.5.dp.toPx()
+                drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
             }
-            .padding(start = 18.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(12.dp),
     ) {
-        Avatar(env.user?.avatarKey, 40.dp)
-        TitleSmall(name, data.state.role?.let { env.t.role(it) }.orEmpty(), Modifier.weight(1f), size = 15)
-        if (desktop && hovered) Txt(env.keys(","), font(12, 700, c.ph), maxLines = 1)
-        TabIcon(SETTINGS, filled = on, tint = if (on) c.ghost else c.tx, behind = back)
+        // Marked like the rows above it when the settings are open.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .hoverable(pointer)
+                .tap(role = Role.Tab, feedback = PressFeedback.Row) { env.vm.selectTab(SETTINGS) }
+                .background(back, RoundedCornerShape(12.dp))
+                .semantics {
+                    selected = on
+                    contentDescription = "$name, ${settings.label}"
+                }
+                .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(env.user?.avatarKey, 40.dp)
+            TitleSmall(name, data.state.role?.let { env.t.role(it) }.orEmpty(), Modifier.weight(1f), size = 15)
+            if (desktop && hovered) Txt(env.keys(","), font(12, 700, c.ph), maxLines = 1)
+            TabIcon(SETTINGS, filled = on, tint = if (on) c.ghost else c.tx, behind = back)
+        }
     }
 }
 
@@ -265,7 +277,7 @@ internal fun NavRail(env: Env, tabs: List<Tab>, current: String) {
         TabItem(tab, tab.id == current, env.vm::selectTab, Modifier.fillMaxWidth().padding(horizontal = 6.dp))
 
     Column(
-        Modifier.width(RAIL).fillMaxHeight().side(),
+        Modifier.fillMaxHeight().side().width(RAIL),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val scroll = rememberScrollState()
@@ -274,8 +286,11 @@ internal fun NavRail(env: Env, tabs: List<Tab>, current: String) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Mark(40)
-            Spacer(Modifier.height(4.dp))
+            // On a phone on its side there is no room for the paw as well as the tabs.
+            if (!shortWindow()) {
+                Mark(40)
+                Spacer(Modifier.height(4.dp))
+            }
             pages.forEach { tab -> key(tab.id) { Item(tab) } }
         }
         Column(Modifier.padding(bottom = 10.dp)) { settings.forEach { Item(it) } }

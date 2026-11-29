@@ -1,6 +1,7 @@
 package dev.theaddonn.goodpuppy.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -229,6 +230,9 @@ class AppViewModel(
 
     /** Asked for by a desktop's keys, until the page that can do it has. */
     var command by mutableStateOf<Command?>(null)
+
+    /** Sheets and questions on screen. The keys that get about wait until there are none. */
+    var modals by mutableIntStateOf(0)
 
     private companion object {
         const val KEY_PROGRESS = "progress"

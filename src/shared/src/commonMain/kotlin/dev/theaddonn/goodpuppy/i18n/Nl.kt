@@ -192,6 +192,7 @@ internal val NL = mapOf(
     "tray_quit" to "Afsluiten",
     "search_ph" to "Zoek in het logboek",
     "clear" to "Wissen",
+    "close" to "Sluiten",
     "everyone" to "Iedereen",
     "no_matches" to "Niets gevonden.",
     "filter_all" to "Alles",

@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -146,8 +147,16 @@ private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>) 
             Pages(env)
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
+            if (sheet.value?.open == true) {
+                DisposableEffect(vm) {
+                    vm.modals++
+                    onDispose { vm.modals-- }
+                }
+            }
             sheet.value?.let { spec ->
-                key(spec) { SheetLayer(spec, onGone = { if (sheet.value === spec) sheet.value = null }) }
+                key(spec) {
+                    SheetLayer(spec, env.t["close"], onGone = { if (sheet.value === spec) sheet.value = null })
+                }
             }
             Toast(vm.toast)
         }

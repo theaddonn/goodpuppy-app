@@ -192,6 +192,7 @@ internal val PT = mapOf(
     "tray_quit" to "Sair",
     "search_ph" to "Pesquisar no extrato",
     "clear" to "Limpar",
+    "close" to "Fechar",
     "everyone" to "Todos",
     "no_matches" to "Nada encontrado.",
     "filter_all" to "Tudo",

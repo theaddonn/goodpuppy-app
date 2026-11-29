@@ -55,6 +55,17 @@ fun windowClass(): WindowClass {
     return current
 }
 
+/** A phone on its side: wide enough for columns, but with no height to spare. */
+@Composable
+fun shortWindow(): Boolean {
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val short by remember(window, density) {
+        derivedStateOf { with(density) { window.containerSize.height.toDp() } < 500.dp }
+    }
+    return short
+}
+
 /**
  * Whether someone is getting about by keyboard, which is when the focus is worth showing: a click focuses
  * a button too, and must not leave a ring round it.

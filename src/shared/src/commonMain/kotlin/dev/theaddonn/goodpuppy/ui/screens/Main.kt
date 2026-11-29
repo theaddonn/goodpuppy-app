@@ -204,7 +204,7 @@ fun MainScreen(env: Env, tab: String) {
             ) { shown ->
                 Box(Modifier.fillMaxSize().inert(shown != current)) {
                     when (shown) {
-                        "ledger" -> LedgerTab(env, data, banner, filter)
+                        "ledger" -> LedgerTab(env, data, banner, filter, points)
                         "shop" -> ShopTab(env, data, banner)
                         "puppies" -> PuppiesTab(env, data, banner, points)
                         "settings" -> SettingsTab(env, data, banner)

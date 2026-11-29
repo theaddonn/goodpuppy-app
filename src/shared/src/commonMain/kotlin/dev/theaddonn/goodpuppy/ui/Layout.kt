@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -89,6 +90,7 @@ fun Screen(
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     onRefresh: (suspend () -> Unit)? = null,
     banner: @Composable () -> Unit = {},
+    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // A splash or an error has too little in it to need a frame.
@@ -105,7 +107,7 @@ fun Screen(
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .heightIn(min = viewport)
                 .padding(start = 24.dp, end = 24.dp, top = top, bottom = end),
             verticalArrangement = when {
@@ -133,6 +135,7 @@ fun Screen(
                 )
             }
         }
+        Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = statusTop(), bottom = end))
         if (pull != null) PullIndicator(pull, top = statusTop())
     }
 }
@@ -289,6 +292,8 @@ fun Sheet(open: Boolean, title: String, onClose: () -> Unit, content: @Composabl
     val latestClose by rememberUpdatedState(onClose)
     val latestContent by rememberUpdatedState(content)
     DisposableEffect(host) {
+        // There is one place for them. One that is pushed out of it is closed, so that it can be opened again.
+        host.value?.takeIf { it.open }?.onClose?.invoke()
         val spec = SheetSpec({ latestTitle }, { latestClose() }, { latestContent() })
         host.value = spec
         onDispose { spec.open = false }
@@ -297,7 +302,7 @@ fun Sheet(open: Boolean, title: String, onClose: () -> Unit, content: @Composabl
 
 /** [onGone] is called once a closed sheet has left the screen. */
 @Composable
-fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
+fun SheetLayer(spec: SheetSpec, close: String, onGone: () -> Unit) {
     val open = spec.open
     AppBackHandler(enabled = open, onBack = spec.onClose)
     val moving = LocalMotion.current
@@ -318,7 +323,7 @@ fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
     // get a desktop's pointing hand; what is in the sheet must.
     val desktop = LocalDesktop.current
     CompositionLocalProvider(LocalDesktop provides false) {
-        SheetParts(spec, open, desktop, { progress.value }) {
+        SheetParts(spec, close, open, desktop, { progress.value }) {
             CompositionLocalProvider(LocalDesktop provides desktop, it)
         }
     }
@@ -328,12 +333,15 @@ fun SheetLayer(spec: SheetSpec, onGone: () -> Unit) {
 @Composable
 private fun SheetParts(
     spec: SheetSpec,
+    close: String,
     open: Boolean,
     desktop: Boolean,
     progress: () -> Float,
     inside: @Composable (@Composable () -> Unit) -> Unit,
 ) {
-    val dialog = windowClass().wide
+    val roomy = windowClass().wide && !shortWindow()
+    // The shape it opened in: turning a phone must not rebuild the form someone is typing in.
+    val dialog = remember { roomy }
     // A desktop's keyboard is taken off the page underneath and kept in here while the sheet is open. Not
     // on phones: their return key and a closing sheet clear the focus to put the keyboard away.
     val focus = remember { FocusRequester() }
@@ -360,14 +368,14 @@ private fun SheetParts(
                     if (open) {
                         Modifier
                             .tap(feedback = null, onClick = spec.onClose)
-                            .semantics { contentDescription = "Cerrar / Close" }
+                            .semantics { contentDescription = close }
                     } else {
                         Modifier
                     },
                 ),
         )
         if (dialog) {
-            DialogBody(spec, limit, progress, kept, inside)
+            DialogBody(spec, close, limit, progress, kept, inside)
         } else {
             BottomBody(spec, limit, progress, kept, inside)
         }
@@ -377,6 +385,7 @@ private fun SheetParts(
 @Composable
 private fun BoxScope.DialogBody(
     spec: SheetSpec,
+    close: String,
     limit: Dp,
     progress: () -> Float,
     kept: Modifier,
@@ -409,7 +418,7 @@ private fun BoxScope.DialogBody(
         inside {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Txt(spec.title(), font(20, 800, c.tx), Modifier.weight(1f))
-                IconButton(Icon.CLOSE, "Cerrar / Close", spec.onClose, size = 32.dp, tint = c.sub)
+                IconButton(Icon.CLOSE, close, spec.onClose, size = 32.dp, tint = c.sub)
             }
             spec.content(column)
         }
@@ -430,7 +439,9 @@ private fun BoxScope.BottomBody(
     val c = colors
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     var pulled by remember { mutableFloatStateOf(0f) }
-    val far = with(LocalDensity.current) { DISMISS.toPx() }
+    val density = LocalDensity.current
+    val far = with(density) { DISMISS.toPx() }
+    val flick = with(density) { 800.dp.toPx() }
     val drag = rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) }
     Column(
         Modifier
@@ -453,7 +464,8 @@ private fun BoxScope.BottomBody(
                 drag,
                 Orientation.Vertical,
                 onDragStopped = { velocity ->
-                    if (pulled > far || velocity > 1200f) {
+                    // A flick counts only once the sheet has gone some way: it may throw away what was typed.
+                    if (pulled > far || (pulled > far / 3 && velocity > flick)) {
                         spec.onClose()
                     } else {
                         animate(pulled, 0f) { value, _ -> pulled = value }

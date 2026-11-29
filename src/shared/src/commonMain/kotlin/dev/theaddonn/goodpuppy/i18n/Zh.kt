@@ -192,6 +192,7 @@ internal val ZH = mapOf(
     "tray_quit" to "退出",
     "search_ph" to "搜索记录",
     "clear" to "清除",
+    "close" to "关闭",
     "everyone" to "所有人",
     "no_matches" to "没有匹配的结果。",
     "filter_all" to "全部",

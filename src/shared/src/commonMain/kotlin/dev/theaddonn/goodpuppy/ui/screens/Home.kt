@@ -100,8 +100,10 @@ private fun cardSnap(state: ScrollState, inset: Int, step: Float) = snapFlingBeh
 
 @Composable
 fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit, points: PointsForm) {
+    // One for both shapes of the page, so that a turned phone stays where it was.
+    val scroll = rememberScrollState()
     if (windowClass().wide) {
-        HomeWide(env, data, banner, points)
+        HomeWide(env, data, banner, points, scroll)
         return
     }
 
@@ -112,7 +114,7 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit, points: 
     val puppies = state.members.filter { it.role == ROLE_PUPPY }
     val others = state.members.filter { it.id != env.myId }
 
-    Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
+    Screen(tabs = true, onRefresh = env::refresh, banner = banner, scroll = scroll) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

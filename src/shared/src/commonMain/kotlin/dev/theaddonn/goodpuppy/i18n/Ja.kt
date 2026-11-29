@@ -192,6 +192,7 @@ internal val JA = mapOf(
     "tray_quit" to "終了",
     "search_ph" to "履歴を検索",
     "clear" to "消去",
+    "close" to "閉じる",
     "everyone" to "全員",
     "no_matches" to "該当するものはありません。",
     "filter_all" to "すべて",

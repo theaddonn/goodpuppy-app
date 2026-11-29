@@ -192,6 +192,7 @@ internal val DE = mapOf(
     "tray_quit" to "Beenden",
     "search_ph" to "Verlauf durchsuchen",
     "clear" to "Löschen",
+    "close" to "Schließen",
     "everyone" to "Alle",
     "no_matches" to "Nichts gefunden.",
     "filter_all" to "Alles",

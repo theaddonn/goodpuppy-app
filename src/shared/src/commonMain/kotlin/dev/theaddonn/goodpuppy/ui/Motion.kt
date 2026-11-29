@@ -227,9 +227,11 @@ data class PressFeedback(
     private val shrink: Float = 1f,
     private val wash: Color = Color.Unspecified,
     private val corner: Dp = 28.dp,
+    /** The ring goes within the edge, for rows that have their neighbours right against them. */
+    private val inside: Boolean = false,
 ) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        PressNode(interactionSource, shrink, wash, corner)
+        PressNode(interactionSource, shrink, wash, corner, inside)
 
     companion object {
         /** Buttons and links. */
@@ -242,7 +244,7 @@ data class PressFeedback(
         val Icon = PressFeedback(0.86f, corner = 999.dp)
 
         /** A row of a menu or a list: shaded, never moved. */
-        val Row = PressFeedback(corner = 12.dp)
+        val Row = PressFeedback(corner = 12.dp, inside = true)
     }
 }
 
@@ -254,6 +256,7 @@ private class PressNode(
     private val shrink: Float,
     private val wash: Color,
     private val corner: Dp,
+    private val inside: Boolean,
 ) : Modifier.Node(),
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {
@@ -300,8 +303,8 @@ private class PressNode(
         if (hovered && currentValueOf(LocalDesktop)) drawRoundRect(HOVER, cornerRadius = CornerRadius(round))
         if (focused && KeyboardNav.active) {
             val line = 2.dp.toPx()
-            // Outside, with a gap. A row that fills its card has no outside to draw on.
-            val out = if (corner == 0.dp) -line / 2 else line * 1.5f
+            // Outside, with a gap, where there is an outside to draw on.
+            val out = if (inside) -line / 2 else line * 1.5f
             drawRoundRect(
                 currentValueOf(LocalPalette).ghost,
                 topLeft = Offset(-out, -out),

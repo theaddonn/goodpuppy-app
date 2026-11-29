@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -127,7 +128,7 @@ private fun Action(
     opens: Boolean = false,
 ) {
     val arrow = colors.sub
-    val wash = PressFeedback(wash = colors.tx.copy(alpha = 0.07f))
+    val wash = PressFeedback(wash = colors.tx.copy(alpha = 0.07f), corner = 0.dp, inside = true)
     Row(
         Modifier
             .fillMaxWidth()
@@ -157,12 +158,14 @@ private fun Action(
 
 /** The colour themes as one row of dots, with the chosen one's name beside the title. */
 @Composable
-private fun Swatches(env: Env) {
+private fun Swatches(env: Env, spread: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Txt(env.t["theme_title"], font(14, 700, colors.tx))
         Txt(env.t["pal_${env.settings.palette}"], font(14, 600, colors.sub))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    // Spread over a phone's width; in a wide window that would leave them strangers.
+    val dots = if (spread) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = dots) {
         PALETTES.forEach { name ->
             val on = env.settings.palette == name
             val color = Color(paletteAccent(name))
@@ -199,11 +202,12 @@ private fun Swatches(env: Env) {
 
 /** System, light or dark, as one control: the highlight slides to the chosen one. */
 @Composable
-private fun Modes(env: Env) {
+private fun Modes(env: Env, titled: Boolean) {
     val c = colors
     val modes = listOf("system", "light", "dark")
     val at by animateFloatAsState(modes.indexOf(env.settings.mode).coerceAtLeast(0).toFloat(), motion(260, Arrive))
-    Txt(env.t["mode_title"], font(14, 700, c.tx))
+    // A wide window has said it twice already, in the list and over the card.
+    if (titled) Txt(env.t["mode_title"], font(14, 700, c.tx))
     Row(
         Modifier
             .fillMaxWidth()
@@ -416,7 +420,7 @@ private fun Shortcuts(env: Env, pages: Int) {
                 t["key_new"] to "${key}N",
                 t["search_ph"] to "${key}F",
                 t["tab_settings"] to "$key,",
-                t["refresh"] to "F5",
+                t["refresh"] to if (env.graph.platform.name == "macOS") "⌘R" else "F5",
                 t["key_back"] to "Esc",
                 t["key_window"] to "${key}W",
                 t["tray_quit"] to "${key}Q",
@@ -536,8 +540,9 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 Txt(t["language"], font(14, 700, colors.tx))
                 Select(Language.entries.map { it.code to it.label }, env.settings.lang, vm::chooseLanguage)
             }
-            Part { Modes(env) }
-            Part { Swatches(env) }
+            val narrow = !windowClass().wide
+            Part { Modes(env, titled = narrow) }
+            Part { Swatches(env, spread = narrow) }
         }
     }
 
@@ -598,6 +603,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         )
     }
 
+    val scroll = rememberScrollState()
     if (windowClass().wide) {
         val parts = buildList<kotlin.Pair<String, @Composable () -> Unit>> {
             add(t["mode_title"] to { Titled(t["mode_title"]) { Appearance() } })
@@ -608,7 +614,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             add(t["account_section"] to { Account() })
         }
         var chosen by rememberSaveable { mutableIntStateOf(0) }
-        Pane(t["settings_title"], width = 880.dp, banner = banner) {
+        Pane(t["settings_title"], width = 880.dp, banner = banner, scroll = scroll) {
             BoxWithConstraints {
                 if (maxWidth >= 600.dp) {
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -627,7 +633,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             }
         }
     } else {
-        Screen(tabs = true, banner = banner) {
+        Screen(tabs = true, banner = banner, scroll = scroll) {
             H1(t["settings_title"])
             Appearance()
             GroupSettings()

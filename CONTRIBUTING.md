@@ -121,7 +121,8 @@ can be dragged narrow.
 | 600 to 960 dp | Rail down the left | Header and columns (`Pane`) | Dialogs |
 | 960 dp and wider | Sidebar with the group in it, settings by your name | Header and columns (`Pane`) | Dialogs |
 
-A tab has to work in all three: check a narrow and a wide window. Hover, tooltips, scrollbars, autofocus and the
+A window under 500 dp high (a phone on its side) keeps sheets at the bottom. A tab has to work in all three:
+check a narrow and a wide window. Hover, tooltips, scrollbars, autofocus and the
 focus ring are for desktops only (`LocalDesktop`).
 
 A page stays composed while it animates away. In a screen, load and navigate from `PageEffect`, not
@@ -208,6 +209,8 @@ title starts with how many.
 | Esc | Close a dialog, go back |
 | Ctrl+W | Close the window (to the tray, if that is chosen) |
 | Ctrl+Q | Quit |
+
+The keys that get about (pages, new, search, settings) wait while a dialog is open.
 
 Things you do in the app don't notify you. Things you do on the website with the same account can.
 

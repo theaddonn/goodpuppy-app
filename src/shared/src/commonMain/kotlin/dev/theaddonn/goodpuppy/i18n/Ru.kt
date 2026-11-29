@@ -192,6 +192,7 @@ internal val RU = mapOf(
     "tray_quit" to "Выйти",
     "search_ph" to "Поиск по истории",
     "clear" to "Очистить",
+    "close" to "Закрыть",
     "everyone" to "Все",
     "no_matches" to "Ничего не найдено.",
     "filter_all" to "Всё",

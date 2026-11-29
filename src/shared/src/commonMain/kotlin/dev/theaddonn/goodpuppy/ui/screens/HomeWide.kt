@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,25 +51,28 @@ import dev.theaddonn.goodpuppy.ui.windowClass
 
 /** Home in a wide window: what can be done on the left, what has happened on the right. */
 @Composable
-internal fun HomeWide(env: Env, data: ServerData, banner: @Composable () -> Unit, points: PointsForm) {
+internal fun HomeWide(
+    env: Env,
+    data: ServerData,
+    banner: @Composable () -> Unit,
+    points: PointsForm,
+    scroll: ScrollState,
+) {
     val t = env.t
-    val likely = points.likely(data)
 
     Pane(
         t("hello", "name" to env.user?.name.orEmpty()),
         onRefresh = env::refresh,
         banner = banner,
-        actions = {
-            RefreshButton(env)
-            if (data.isOwner && likely != null) {
-                Btn(t["add_points"], { points.open(likely) }, sm = true, enabled = data.isActive)
-            }
-        },
+        // Points are given from the puppy's card, so there is no button for it up here.
+        actions = { RefreshButton(env) },
+        scroll = scroll,
     ) {
         BoxWithConstraints {
-            if (maxWidth >= 700.dp) {
+            // A tablet on its side has 696 to give.
+            if (maxWidth >= 680.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                         Doing(env, data, points)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) { Seen(env, data) }
@@ -102,7 +106,7 @@ private fun ColumnScope.Doing(env: Env, data: ServerData, points: PointsForm) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Section(t["puppies_balances"])
                 // Narrower than this and the two buttons' words wrap in some languages.
-                Grid(puppies, min = 300.dp, key = { it.id }) { puppy, modifier ->
+                Grid(puppies, min = 300.dp, key = { it.id }, fill = true) { puppy, modifier ->
                     BalanceCard(env, data, puppy, points, modifier)
                 }
             }
@@ -135,7 +139,9 @@ private fun ColumnScope.Doing(env: Env, data: ServerData, points: PointsForm) {
         if (rewards.isEmpty()) {
             P(t["no_rewards"])
         } else {
-            Grid(rewards, min = 150.dp, key = { it.id }) { reward, modifier -> RewardTile(env, reward, modifier) }
+            Grid(rewards, min = 120.dp, key = { it.id }, fill = true) { reward, modifier ->
+                RewardTile(env, reward, modifier)
+            }
         }
     }
 }

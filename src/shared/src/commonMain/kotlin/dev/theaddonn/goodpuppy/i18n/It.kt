@@ -192,6 +192,7 @@ internal val IT = mapOf(
     "tray_quit" to "Esci",
     "search_ph" to "Cerca nello storico",
     "clear" to "Cancella",
+    "close" to "Chiudi",
     "everyone" to "Tutti",
     "no_matches" to "Nessun risultato.",
     "filter_all" to "Tutto",

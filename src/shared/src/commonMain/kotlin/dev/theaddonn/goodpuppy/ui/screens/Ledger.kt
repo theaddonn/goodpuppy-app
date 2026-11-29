@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -31,12 +32,14 @@ import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.data.parseServerTime
 import dev.theaddonn.goodpuppy.ui.AnimatedItems
 import dev.theaddonn.goodpuppy.ui.Avatar
+import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Command
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.FilterChip
 import dev.theaddonn.goodpuppy.ui.H1
+import dev.theaddonn.goodpuppy.ui.Icon
+import dev.theaddonn.goodpuppy.ui.IconButton
 import dev.theaddonn.goodpuppy.ui.Li
-import dev.theaddonn.goodpuppy.ui.LocalDesktop
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Pane
@@ -46,6 +49,7 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.SearchField
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.WindowClass
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.windowClass
@@ -109,11 +113,18 @@ fun rememberLedgerFilter(): MutableState<LedgerFilter> = rememberSaveable(
 ) { mutableStateOf(LedgerFilter()) }
 
 @Composable
-fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit, filter: MutableState<LedgerFilter>) {
+fun LedgerTab(
+    env: Env,
+    data: ServerData,
+    banner: @Composable () -> Unit,
+    filter: MutableState<LedgerFilter>,
+    points: PointsForm,
+) {
     val t = env.t
     val vm = env.vm
-    val wide = windowClass().wide
-    val desktop = LocalDesktop.current
+    val window = windowClass()
+    val wide = window.wide
+    val scroll = rememberScrollState()
     val puppies = data.state.members.filter { it.role == ROLE_PUPPY }
     // Someone filtered for may have left since.
     val chosen = filter.value.let { f -> if (puppies.any { it.id == f.puppy }) f else f.copy(puppy = "") }
@@ -121,11 +132,9 @@ fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit, filter
     val shown = filterLedger(data.ledger, chosen, { entryTitle(it, t) }) { names[it].orEmpty() }
 
     val search = remember { FocusRequester() }
-    // Phones have the filters and a thumb to scroll with.
-    val searches = wide || desktop
     PageEffect(vm.command) {
         if (vm.command == Command.SEARCH) {
-            if (searches && data.ledger.isNotEmpty()) {
+            if (data.ledger.isNotEmpty()) {
                 // A narrow window's box is composed as the page is laid out, after this starts.
                 repeat(2) { withFrameNanos {} }
                 search.requestFocus()
@@ -162,19 +171,34 @@ fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit, filter
             onRefresh = env::refresh,
             banner = banner,
             actions = {
-                if (data.ledger.isNotEmpty()) Search(Modifier.width(240.dp))
                 RefreshButton(env)
+                if (data.ledger.isNotEmpty()) Search(Modifier.width(240.dp))
+                AddPoints(env, data, points, named = window == WindowClass.EXPANDED)
             },
+            scroll = scroll,
         ) { Body() }
     } else {
-        Screen(tabs = true, onRefresh = env::refresh, banner = banner) {
+        Screen(tabs = true, onRefresh = env::refresh, banner = banner, scroll = scroll) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H1(t["ledger_title"])
                 P(t["ledger_sub"])
             }
-            if (searches && data.ledger.isNotEmpty()) Search(Modifier.fillMaxWidth())
+            if (data.ledger.isNotEmpty()) Search(Modifier.fillMaxWidth())
             Body()
         }
+    }
+}
+
+/** An Owner's way to a new entry from where the entries are; [named] where there is room for its words. */
+@Composable
+private fun AddPoints(env: Env, data: ServerData, points: PointsForm, named: Boolean) {
+    val puppy = points.likely(data)
+    if (!data.isOwner || puppy == null) return
+    val text = env.t["add_points"]
+    if (named) {
+        Btn(text, { points.open(puppy) }, sm = true, enabled = data.isActive)
+    } else {
+        IconButton(Icon.PLUS, text, { points.open(puppy) }, tint = colors.ghost, enabled = data.isActive)
     }
 }
 
@@ -193,7 +217,8 @@ private fun Filters(env: Env, filter: LedgerFilter, puppies: List<Member>, onCha
                 FilterChip(label, filter.kind == kind, { onChange(filter.copy(kind = kind)) })
             }
         }
-        if (puppies.size > 1) {
+        // Also for one who is filtered for and has become the only one: there has to be a way back.
+        if (puppies.size > 1 || filter.puppy.isNotEmpty()) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

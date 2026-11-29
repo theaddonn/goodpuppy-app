@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,24 +46,28 @@ fun Modifier.ruledBelow(): Modifier {
     }
 }
 
+/** How wide a [Pane] gets at most. */
+private val PAGE = 1120.dp
+
 /**
  * A page of a wide window: a header with [title] and [actions] that stays put, and under it what scrolls,
- * in a column at most [width] wide.
+ * in a column at most [width] wide. Headers and left edges are the same on every page, whatever its [width].
  */
 @Composable
 fun Pane(
     title: String,
     subtitle: String = "",
-    width: Dp = 1120.dp,
+    width: Dp = PAGE,
     onRefresh: (suspend () -> Unit)? = null,
     banner: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // A tablet is wide and pulls; on a desktop the pull does nothing.
     val pull = onRefresh?.let { rememberPullState(it) }
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
-    val inner = Modifier.widthIn(max = width + 64.dp).fillMaxWidth().padding(horizontal = 32.dp)
+    val inner = Modifier.widthIn(max = PAGE + 64.dp).fillMaxWidth().padding(horizontal = 32.dp)
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxWidth().padding(top = statusTop()).height(HEADER).ruledBelow(),
@@ -82,15 +87,16 @@ fun Pane(
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(pulling), contentAlignment = Alignment.TopCenter) {
             val viewport = maxHeight
-            val scroll = rememberScrollState()
             Column(
                 Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = viewport),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(inner.padding(top = 24.dp, bottom = 32.dp + navBottom())) {
-                    // Brings its own space below, so that it can open and close.
-                    banner()
-                    Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
+                    Column(Modifier.widthIn(max = width).fillMaxWidth()) {
+                        // Brings its own space below, so that it can open and close.
+                        banner()
+                        Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
+                    }
                 }
             }
             Scrollbar(
@@ -108,7 +114,8 @@ fun RefreshButton(env: Env) {
     if (env.graph.platform.desktop == null) return
     IconButton(
         Icon.REFRESH,
-        env.t["refresh"] + " (F5)",
+        // F5 is the system's on a Mac.
+        env.t["refresh"] + if (env.graph.platform.name == "macOS") " (⌘R)" else " (F5)",
         { env.vm.once("refresh") { env.refresh() } },
         tint = colors.sub,
         spinning = env.vm.isSending("refresh"),
@@ -139,11 +146,22 @@ fun Panel(
     }
 }
 
-/** As many columns of at least [min] as fit, all as wide as each other, and each row as tall as its tallest. */
+/**
+ * As many columns of at least [min] as fit, all as wide as each other, and each row as tall as its tallest.
+ * With [fill] there are no more columns than items, so that a few of them still reach across.
+ */
 @Composable
-fun <T> Grid(items: List<T>, min: Dp, key: (T) -> Any, gap: Dp = 12.dp, content: @Composable (T, Modifier) -> Unit) {
+fun <T> Grid(
+    items: List<T>,
+    min: Dp,
+    key: (T) -> Any,
+    gap: Dp = 12.dp,
+    fill: Boolean = false,
+    content: @Composable (T, Modifier) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = ((maxWidth + gap) / (min + gap)).toInt().coerceAtLeast(1)
+        val fit = ((maxWidth + gap) / (min + gap)).toInt()
+        val columns = (if (fill) fit.coerceAtMost(items.size) else fit).coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             items.chunked(columns).forEach { row ->
                 Row(

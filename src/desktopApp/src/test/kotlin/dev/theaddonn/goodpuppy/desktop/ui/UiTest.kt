@@ -168,9 +168,18 @@ class NavigationRenderTest {
             assertEquals(Route.Main("ledger"), vm.route)
             press(Shortcut.PAGE_3)
             assertEquals(Route.Main("shop"), vm.route)
-            // The shop's own new reward, then an entry from anywhere else.
+            // The shop's own new reward. Under its form the keys for getting about wait.
             press(Shortcut.NEW)
             assertNull(vm.command, "the shop took it")
+            assertEquals(1, vm.modals)
+            press(Shortcut.PAGE_1)
+            press(Shortcut.SEARCH)
+            assertEquals(Route.Main("shop"), vm.route, "a form being filled in stays")
+            assertNull(vm.command)
+            // Leaving the page by other means takes its form along, and frees the keys.
+            EventQueue.invokeAndWait { vm.selectTab("home") }
+            scene.frames(30)
+            assertEquals(0, vm.modals)
             press(Shortcut.SEARCH)
             assertEquals(Route.Main("ledger"), vm.route)
             assertNull(vm.command, "the ledger took it")
@@ -178,8 +187,9 @@ class NavigationRenderTest {
             assertEquals(Route.Main("home"), vm.route)
             press(Shortcut.NEW)
             assertNull(vm.command)
+            assertEquals(1, vm.modals, "an entry to be written")
             press(Shortcut.SETTINGS)
-            assertEquals(Route.Main("settings"), vm.route)
+            assertEquals(Route.Main("home"), vm.route)
         } finally {
             scene.close()
         }

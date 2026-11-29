@@ -192,6 +192,7 @@ internal val FR = mapOf(
     "tray_quit" to "Quitter",
     "search_ph" to "Rechercher dans le relevé",
     "clear" to "Effacer",
+    "close" to "Fermer",
     "everyone" to "Tout le monde",
     "no_matches" to "Aucun résultat.",
     "filter_all" to "Tout",

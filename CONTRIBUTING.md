@@ -30,7 +30,8 @@ run it; that is what CI is for.
 | Workflow | Runs | Does |
 |---|---|---|
 | `android.yml` | Every push and pull request | Tests against the mock, debug APK |
-| `ios.yml` | Pushes to `main` or `kmp` that touch the app, or by hand | Simulator tests, UI test with screenshots, unsigned `.ipa` |
+| `ios.yml` | Pushes to `main` that touch the app | Simulator tests and an app build, about 15 minutes |
+| `ios.yml` | By hand (*Run workflow*) | The same, plus UI tests with screenshots and the unsigned `.ipa`, about 30 minutes |
 
 macOS minutes cost ten times as much as Linux ones on a private repository, so expect the iOS workflow to use a
 noticeable share of a free plan's monthly allowance each time. Both workflows block goodpuppy.app on the runner.

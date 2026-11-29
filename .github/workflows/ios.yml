@@ -1,10 +1,20 @@
 name: iOS
 
-# macOS minutes cost ten times as much, so this only runs for changes that can affect the iOS app.
+# macOS minutes cost ten times as much. A push to main only tests and builds the app; the slow UI tests
+# and the .ipa (about 7 and 8 minutes) are for runs started by hand.
 on:
   workflow_dispatch:
+    inputs:
+      ui_tests:
+        description: Drive the app in the simulator and take screenshots
+        type: boolean
+        default: true
+      ipa:
+        description: Build the unsigned .ipa for sideloading
+        type: boolean
+        default: true
   push:
-    branches: [main, kmp]
+    branches: [main]
     paths:
       - 'src/**'
       - 'gradle/**'
@@ -185,7 +195,7 @@ jobs:
       # Not after a crash on launch: every lookup would wait for its timeout, at macOS prices.
       - name: UI tests
         id: ui
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.smoke.outcome == 'success' }}
+        if: ${{ !cancelled() && inputs.ui_tests && steps.build.outcome == 'success' && steps.smoke.outcome == 'success' }}
         timeout-minutes: 25
         env:
           UDID: ${{ steps.sim.outputs.udid }}
@@ -210,9 +220,11 @@ jobs:
       - name: Build the unsigned device .ipa
         id: ipa
         # Not when even the debug app failed to build: the slow release build would fail the same way.
-        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' && steps.apponly.outcome != 'failure' }}
+        if: ${{ !cancelled() && inputs.ipa && steps.xcodegen.outcome == 'success' && steps.apponly.outcome != 'failure' }}
         timeout-minutes: 30
         run: |
+          # The simulator holds memory that the release link needs on a 7 GB runner.
+          xcrun simctl shutdown all || true
           xcodebuild build \
             -project src/iosApp/GoodPuppy.xcodeproj -scheme GoodPuppy -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" \

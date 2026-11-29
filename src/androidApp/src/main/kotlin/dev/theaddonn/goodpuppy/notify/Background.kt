@@ -14,9 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -27,49 +25,26 @@ import dev.theaddonn.goodpuppy.ui.paletteAccent
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-/**
- * The background check, about every five minutes. Android repeats work at most every fifteen, so each check
- * books the next one itself; the fifteen-minute periodic work restarts that chain if it is ever broken.
- * While the phone sleeps or saves battery, Android stretches both.
- */
+/** The battery-friendly baseline: Android runs this roughly every 15 minutes. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val graph = applicationContext.graph
-        graph.backgroundSync()
-        if (graph.prefs.session.value != null) {
-            // A link of the chain appends its successor behind itself. The periodic check only fills a gap.
-            val policy = if (CHAIN in tags) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
-            bookNext(applicationContext, policy)
-        }
+        applicationContext.graph.backgroundSync()
         return Result.success()
     }
 
     companion object {
-        private const val PERIODIC = "sync"
-        private const val CHAIN = "sync-chain"
-        private const val INTERVAL_MINUTES = 5L
-
-        private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        private const val NAME = "sync"
 
         fun schedule(context: Context) {
-            val periodic = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(online).build()
+            val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
-            bookNext(context, ExistingWorkPolicy.KEEP)
+                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
         fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
-            WorkManager.getInstance(context).cancelUniqueWork(CHAIN)
-        }
-
-        private fun bookNext(context: Context, policy: ExistingWorkPolicy) {
-            val next = OneTimeWorkRequestBuilder<SyncWorker>()
-                .setInitialDelay(INTERVAL_MINUTES, TimeUnit.MINUTES)
-                .setConstraints(online)
-                .addTag(CHAIN)
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(CHAIN, policy, next)
+            WorkManager.getInstance(context).cancelUniqueWork(NAME)
         }
     }
 }

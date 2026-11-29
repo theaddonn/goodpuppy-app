@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.theaddonn.goodpuppy.APP_VERSION
@@ -590,7 +591,11 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
             Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
         }
-        Txt("GoodPuppy $APP_VERSION", font(13, 600, colors.sub), Modifier.align(Alignment.CenterHorizontally))
+        Txt(
+            "GoodPuppy $APP_VERSION",
+            font(13, 600, colors.sub).copy(textAlign = TextAlign.Center),
+            Modifier.fillMaxWidth(),
+        )
     }
 
     if (windowClass().wide) {
@@ -598,8 +603,9 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             add(t["mode_title"] to { Titled(t["mode_title"]) { Appearance() } })
             add(t["pair_section"] to { GroupSettings() })
             add(t["notif_section"] to { Hearing() })
-            add(t["account_section"] to { Account() })
             if (desktop != null) add(t["keys_title"] to { Shortcuts(env, mainTabs(data.state.members.size).size) })
+            // Last: it ends with the version, which closes the page where the parts are all in one column.
+            add(t["account_section"] to { Account() })
         }
         var chosen by rememberSaveable { mutableIntStateOf(0) }
         Pane(t["settings_title"], width = 880.dp, banner = banner) {
@@ -626,8 +632,8 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Appearance()
             GroupSettings()
             Hearing()
-            Account()
             if (desktop != null) Shortcuts(env, mainTabs(data.state.members.size).size)
+            Account()
         }
     }
 

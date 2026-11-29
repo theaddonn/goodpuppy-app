@@ -27,6 +27,7 @@ final class GoodPuppyUITests: XCTestCase {
         ui.checkDarkMode()
         ui.addPoints()
         ui.receiveRedemptionRequest()
+        ui.approveFromNotification()
         ui.signOut()
     }
 
@@ -307,6 +308,46 @@ private final class Driver {
         }
         _ = waitUntil(10) { !banner.exists }
         snap("realtime-update")
+    }
+
+    /// The Approve button of the notification itself, which goes through the notification delegate
+    /// and not through any screen of the app.
+    func approveFromNotification() {
+        step("approve the request from its notification")
+        guard let before = server.state(email: "owner@test.local")?["pending"] as? Int, before > 0 else {
+            fail("nothing is pending on the mock server")
+            return
+        }
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.0))
+        let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8))
+        top.press(forDuration: 0.1, thenDragTo: bottom)
+        pause(2)
+        snap("notification-center-request")
+        let note = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "wants to redeem")).firstMatch
+        if note.waitForExistence(timeout: 5) {
+            note.press(forDuration: 1.5)
+            let approve = springboard.buttons["Approve"]
+            if approve.waitForExistence(timeout: 5) {
+                snap("notification-actions")
+                approve.tap()
+                let decided = waitUntil(20) {
+                    (self.server.state(email: "owner@test.local")?["pending"] as? Int) == before - 1
+                }
+                if !decided { fail("the server never received the approval") }
+            } else {
+                fail("long-pressing the notification showed no Approve button")
+                attach(springboard.debugDescription, name: "\(prefix)-notification-actions-tree")
+            }
+        } else {
+            fail("the request is not in Notification Center")
+            attach(springboard.debugDescription, name: "\(prefix)-notification-center-tree")
+        }
+        XCUIDevice.shared.press(.home)
+        pause(1)
+        app.activate()
+        pause(3)
+        snap("after-approval")
     }
 
     /// Tells a notification that was posted without a banner from one that was never posted.
@@ -655,7 +696,8 @@ private final class Driver {
     private func visibleBottom(_ inset: CGFloat) -> CGFloat {
         let keyboard = app.keyboards.firstMatch
         let bottom = app.frame.maxY - inset
-        return keyboard.exists ? min(bottom, keyboard.frame.minY - 4) : bottom
+        // On iOS 26 the keyboard's panel starts well above the frame reported for the keyboard.
+        return keyboard.exists ? min(bottom, keyboard.frame.minY - 32) : bottom
     }
 
     /// Drags along the left margin, where there is nothing to press by accident.

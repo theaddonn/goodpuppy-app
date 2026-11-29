@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.PlatformTextStyle
@@ -33,7 +34,10 @@ actual val platformTextStyle: PlatformTextStyle? = PlatformTextStyle(includeFont
 @Composable
 actual fun SystemBars(dark: Boolean, followsSystem: Boolean) {
     val view = LocalView.current
+    // The system resets the icons when its own theme changes. Reading this runs us again then.
+    val configuration = LocalConfiguration.current
     SideEffect {
+        configuration.uiMode
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !dark

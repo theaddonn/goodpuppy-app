@@ -15,6 +15,7 @@ import android.provider.Settings
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import dev.theaddonn.goodpuppy.notify.AndroidNotifications
+import dev.theaddonn.goodpuppy.notify.CHANNEL_CONNECTION
 import dev.theaddonn.goodpuppy.notify.RealtimeService
 import dev.theaddonn.goodpuppy.notify.SyncWorker
 import dev.theaddonn.goodpuppy.platform.KeyValueStore
@@ -103,6 +104,14 @@ class AndroidPlatform(private val context: Application) : Platform {
         start(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    }
+
+    override fun openConnectionNotificationSettings() {
+        start(
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_CONNECTION),
         )
     }
 

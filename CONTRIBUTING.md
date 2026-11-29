@@ -124,7 +124,7 @@ The website has no push service, so the phone has to find out by itself, and the
 | | Android | iOS |
 |---|---|---|
 | In the background | A check about every 5 minutes; Android stretches this while the phone sleeps or saves battery | A check **when iOS decides to**: often hours apart, and never after you swipe the app away in the app switcher |
-| Instant notifications | Optional (Settings): a foreground service holds the realtime stream, with a permanent silent notification. Uses more battery; some phone makers kill it | Not possible |
+| Instant notifications | Optional (Settings): a foreground service holds the realtime stream, with a permanent silent notification you can hide from Settings. Uses more battery; some phone makers kill it | Not possible |
 | Approve / Reject | Buttons on the notification | Long-press the notification |
 | Choosing what to hear about | Per kind, in Android's settings | All or nothing, in iOS's settings |
 

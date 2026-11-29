@@ -136,6 +136,15 @@ private fun NotificationSettings(env: Env) {
                 Hint(t["notif_instant_hint"])
             }
         }
+        if (env.settings.instantNotifications) {
+            Btn(
+                t["notif_hide_fixed"],
+                platform::openConnectionNotificationSettings,
+                Modifier.fillMaxWidth(),
+                ghost = true,
+            )
+            Hint(t["notif_hide_fixed_hint"])
+        }
     } else {
         Hint(t["notif_ios_hint"])
     }

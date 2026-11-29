@@ -19,7 +19,7 @@ import dev.theaddonn.goodpuppy.platform.Note
 import dev.theaddonn.goodpuppy.platform.NoteCategory
 import dev.theaddonn.goodpuppy.platform.NotificationPlatform
 
-private const val CHANNEL_CONNECTION = "connection"
+internal const val CHANNEL_CONNECTION = "connection"
 private const val ID = 1
 
 class AndroidNotifications(private val context: Context) : NotificationPlatform {

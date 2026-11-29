@@ -56,6 +56,8 @@ class FakePlatform : Platform {
     override val notifications = RecordingNotifications()
     override val supportsInstantNotifications = true
 
+    override fun openConnectionNotificationSettings() = Unit
+
     val backgroundWork = MutableStateFlow<List<kotlin.Pair<Boolean, Boolean>>>(emptyList())
 
     override fun updateBackgroundWork(signedIn: Boolean, instant: Boolean) =

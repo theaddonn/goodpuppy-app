@@ -37,6 +37,9 @@ interface Platform {
 
     fun openNotificationSettings()
 
+    /** Where the user can hide the permanent notification of instant notifications. */
+    fun openConnectionNotificationSettings()
+
     /** True while the system sends the site's links to the browser and the user can change that. */
     fun linksNeedSetup(): Boolean
 

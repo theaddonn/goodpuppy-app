@@ -36,6 +36,9 @@ internal class IosPlatform(
 
     override fun updateBackgroundWork(signedIn: Boolean, instant: Boolean) = backgroundRefresh(signedIn)
 
+    // There is no permanent notification here.
+    override fun openConnectionNotificationSettings() = Unit
+
     override fun keepAwake() = Unit
 
     override fun openUrl(url: String) {

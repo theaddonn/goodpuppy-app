@@ -4,48 +4,115 @@ import dev.theaddonn.goodpuppy.desktop.Os
 import dev.theaddonn.goodpuppy.desktop.TrayMessenger
 import java.awt.AWTException
 import java.awt.EventQueue
-import java.awt.Image
 import java.awt.MenuItem
 import java.awt.PopupMenu
-import java.awt.RenderingHints
 import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.awt.image.BaseMultiResolutionImage
 import java.awt.image.BufferedImage
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
+/** The icon in the notification area, whose menu and tooltip have the points. */
+interface Tray : TrayMessenger {
+    /** True while there is somewhere to come back from. A tray can go away while the app runs. */
+    val available: Boolean
+
+    /** Shows the icon, waiting up to [patience] for a tray that is still starting. False without one. */
+    fun install(patience: Duration = Duration.ZERO): Boolean
+
+    fun label(openLabel: String, quitLabel: String)
+
+    /** Shows these [lines] about the points. */
+    fun update(lines: List<String>)
+
+    fun remove()
+}
+
 /**
- * The icon in the notification area. AWT's own, because Compose's can't tell a clicked message from a
- * clicked icon. On Linux it needs the old X11 tray: KDE has a bridge for it, GNOME only with an extension.
+ * The tray of this system. [image] is the app's icon. Each callback may come on any thread: [onOpen]
+ * for a click, [onQuit] from the menu and [onLost] when the tray goes away.
  */
-class Tray(private val os: Os, private val onOpen: () -> Unit, onQuit: () -> Unit, private val onLost: () -> Unit) :
-    TrayMessenger {
+fun systemTray(os: Os, image: BufferedImage, onOpen: () -> Unit, onQuit: () -> Unit, onLost: () -> Unit): Tray {
+    val awt = AwtTray(os, image, onOpen, onQuit, onLost)
+    return if (os == Os.LINUX) PreferredTray(StatusNotifierTray(onOpen, onQuit, onLost), awt) else awt
+}
+
+/** Waits for [first], and makes do with [second] if it doesn't come. */
+class PreferredTray(private val first: Tray, private val second: Tray) : Tray {
+    private var used = second
+
+    /** Kept for whichever is installed. */
+    private var labels: kotlin.Pair<String, String>? = null
+    private var lines = emptyList<String>()
+
+    override val available: Boolean get() = used.available
+
+    override fun install(patience: Duration): Boolean {
+        val until = TimeSource.Monotonic.markNow() + patience
+        var installed = first.install()
+        while (!installed && !until.hasPassedNow()) {
+            Thread.sleep(200)
+            installed = first.install()
+        }
+        if (!installed) first.remove()
+        used = if (installed) first else second
+        if (!installed && !second.install()) return false
+        labels?.let { used.label(it.first, it.second) }
+        used.update(lines)
+        return true
+    }
+
+    override fun label(openLabel: String, quitLabel: String) {
+        labels = openLabel to quitLabel
+        used.label(openLabel, quitLabel)
+    }
+
+    override fun update(lines: List<String>) {
+        this.lines = lines
+        used.update(lines)
+    }
+
+    override fun show(title: String, text: String, onClick: () -> Unit) = used.show(title, text, onClick)
+
+    override fun remove() {
+        first.remove()
+        second.remove()
+    }
+}
+
+/**
+ * AWT's tray icon, because Compose's can't tell a clicked message from a clicked icon. On Linux it is
+ * the old X11 tray, 24 pixels and opaque, so it is only for desktops without [StatusNotifierTray]'s.
+ */
+class AwtTray(
+    private val os: Os,
+    private val image: BufferedImage,
+    private val onOpen: () -> Unit,
+    onQuit: () -> Unit,
+    private val onLost: () -> Unit,
+) : Tray {
     private val open = MenuItem().apply { addActionListener { onOpen() } }
     private val quit = MenuItem().apply { addActionListener { onQuit() } }
+    private val menu = PopupMenu()
     private var icon: TrayIcon? = null
+    private var lines = emptyList<String>()
 
     /** What clicking the latest message does. */
     private var clicked: (() -> Unit)? = null
 
-    /** True while there is somewhere to come back from. A tray can go away while the app runs. */
-    val available: Boolean get() = icon != null && SystemTray.isSupported()
+    override val available: Boolean get() = icon != null && SystemTray.isSupported()
 
-    /** Shows the icon, waiting up to [patience] for a tray that is still starting. False without one. */
-    fun install(image: BufferedImage, patience: Duration = Duration.ZERO): Boolean {
+    override fun install(patience: Duration): Boolean {
         val until = TimeSource.Monotonic.markNow() + patience
         while (!SystemTray.isSupported()) {
             if (until.hasPassedNow()) return false
             Thread.sleep(200)
         }
         val tray = SystemTray.getSystemTray()
-        val menu = PopupMenu().apply {
-            add(open)
-            add(quit)
-        }
-        val added = TrayIcon(trayImage(image, tray.trayIconSize.width, opaque = os == Os.LINUX), "GoodPuppy", menu)
+        fillMenu()
+        val added = TrayIcon(trayImage(image, tray.trayIconSize.width, os), tooltip(), menu)
         // A clicked message arrives here; so does a double click on the icon, which forgets the message first.
         added.addActionListener {
             (clicked ?: onOpen)()
@@ -75,9 +142,28 @@ class Tray(private val os: Os, private val onOpen: () -> Unit, onQuit: () -> Uni
         return true
     }
 
-    fun label(openLabel: String, quitLabel: String) {
+    override fun label(openLabel: String, quitLabel: String) {
         open.label = openLabel
         quit.label = quitLabel
+    }
+
+    override fun update(lines: List<String>) {
+        if (lines == this.lines) return
+        this.lines = lines
+        val shown = icon ?: return
+        fillMenu()
+        shown.toolTip = tooltip()
+    }
+
+    private fun tooltip() = (listOf("GoodPuppy") + lines).joinToString(" · ")
+
+    /** The points first, as lines that can't be clicked. */
+    private fun fillMenu() {
+        menu.removeAll()
+        lines.forEach { menu.add(MenuItem(it).apply { isEnabled = false }) }
+        if (lines.isNotEmpty()) menu.addSeparator()
+        menu.add(open)
+        menu.add(quit)
     }
 
     override fun show(title: String, text: String, onClick: () -> Unit): Boolean {
@@ -89,30 +175,8 @@ class Tray(private val os: Os, private val onOpen: () -> Unit, onQuit: () -> Uni
         return true
     }
 
-    fun remove() {
+    override fun remove() {
         icon?.let { SystemTray.getSystemTray().remove(it) }
         icon = null
     }
-}
-
-/**
- * [source] at the tray's [size], with sharper versions for scaled screens. [opaque] fills the rounded
- * corners: the X11 tray has no transparency and would show them grey.
- */
-fun trayImage(source: BufferedImage, size: Int, opaque: Boolean): Image {
-    val variants = (1..3).map { factor ->
-        val side = size * factor
-        BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB).also { target ->
-            val g = target.createGraphics()
-            if (opaque) {
-                // The icon's own background, from above the paw.
-                g.color = java.awt.Color(source.getRGB(source.width / 2, source.height / 16))
-                g.fillRect(0, 0, side, side)
-            }
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-            g.drawImage(source.getScaledInstance(side, side, Image.SCALE_SMOOTH), 0, 0, null)
-            g.dispose()
-        }
-    }
-    return BaseMultiResolutionImage(*variants.toTypedArray())
 }

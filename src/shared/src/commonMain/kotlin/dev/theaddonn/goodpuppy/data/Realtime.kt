@@ -71,6 +71,8 @@ class Realtime(
             }
         }
         var backoff = MIN_BACKOFF
+        // Starts as if it had been up: coming back to the app without a connection must be noticed too.
+        var up = true
         while (isActive) {
             var connected = false
             if (prefs.session.value != null) {
@@ -85,6 +87,10 @@ class Realtime(
             }
             // A working stream that ended: don't let the phone doze off before the next one is up.
             if (connected) keepAwake()
+            // A stream that can't be got back may mean no connection at all. One read finds out, and lets
+            // the screens say so.
+            if (up && !connected) changes.trySend(Unit)
+            up = connected
             // The server's proxy cuts idle streams after about two minutes, so reconnecting is routine.
             withTimeoutOrNull(backoff) { retryNow.receive() }
             backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)

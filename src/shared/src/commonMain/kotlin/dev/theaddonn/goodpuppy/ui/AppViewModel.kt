@@ -83,6 +83,9 @@ class AppViewModel(
         private set
     private var toastJob: Job? = null
 
+    /** Whether the loss of the connection has been said and not yet taken back. */
+    var saidOffline = false
+
     /** Where to land once the splash screen has checked the session. */
     private var wantedTab: String? = null
 

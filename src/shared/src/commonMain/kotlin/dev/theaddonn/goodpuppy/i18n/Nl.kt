@@ -176,6 +176,8 @@ internal val NL = mapOf(
     "mode_light" to "Licht",
     "mode_dark" to "Donker",
     "notif_section" to "Meldingen",
+    "stale" to "Vernieuwen lukt niet. Gegevens van: {when}.",
+    "fresh_again" to "Weer bijgewerkt",
     "notif_allow" to "Meldingen toestaan",
     "notif_instant" to "Directe meldingen",
     "notif_instant_hint" to "Houdt een verbinding open, met een vaste melding. Zonder dit kijkt de app ongeveer elke 15 minuten.",

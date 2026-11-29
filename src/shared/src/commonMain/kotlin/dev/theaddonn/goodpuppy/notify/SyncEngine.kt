@@ -15,8 +15,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlinx.atomicfu.locks.withLock as locked
+
+/**
+ * What is on screen is old: [at] is when it was read, in epoch milliseconds. [unreachable] says that
+ * the server couldn't be reached since, rather than that it answered with an error.
+ */
+data class Outdated(val at: Long, val unreachable: Boolean)
+
+@Serializable
+private data class Saved(val user: String, val server: String, val at: Long, val data: ServerData)
 
 /**
  * The single path to server data. The screens, the background worker and the live connection all
@@ -31,6 +41,17 @@ class SyncEngine(
     private val mutex = Mutex()
     private val _data = MutableStateFlow<ServerData?>(null)
     val data: StateFlow<ServerData?> = _data.asStateFlow()
+
+    private val _outdated = MutableStateFlow<Outdated?>(null)
+
+    /** Null while [data] is as the server last had it. */
+    val outdated: StateFlow<Outdated?> = _outdated.asStateFlow()
+
+    /** When all of [data] was last read; 0 if nothing has been. */
+    private var readAt = 0L
+
+    /** The copy last written, to spare the disk a write when nothing has changed. */
+    private var kept: Saved? = null
 
     /** Own-change filters not yet applied, because the reload after the change failed. */
     private val ownChanges = mutableListOf<(Event) -> Boolean>()
@@ -67,8 +88,35 @@ class SyncEngine(
         }
     }
 
-    fun reset() = writes.locked {
+    /**
+     * For a start without a server: puts the copy kept on this device on screen, marked as old.
+     * False if there is none for this account, or none of a group to show.
+     */
+    fun restore(unreachable: Boolean): Boolean = writes.locked {
+        if (_data.value == null) {
+            val saved = copy() ?: return@locked false
+            _data.value = saved.data
+            readAt = saved.at
+        }
+        if (!isWorthShowing(_data.value)) return@locked false
+        _outdated.value = Outdated(readAt, unreachable)
+        true
+    }
+
+    /** Whether [restore] has something to show. */
+    fun hasCopy(): Boolean = writes.locked { isWorthShowing(_data.value ?: copy()?.data) }
+
+    /** Drops what was read, for when it is known to be wrong, as after leaving the group. */
+    fun forget() = writes.locked {
         _data.value = null
+        _outdated.value = null
+        readAt = 0
+        kept = null
+        prefs.cache = null
+    }
+
+    fun reset() = writes.locked {
+        forget()
         prefs.snapshot = null
         ownChanges.clear()
     }
@@ -83,7 +131,12 @@ class SyncEngine(
 
     private suspend fun syncLocked(): ServerData {
         val session = prefs.session.value ?: throw ApiException(401, "")
-        val fresh = fetch(_data.value)
+        val fresh = try {
+            fetch(_data.value)
+        } catch (e: ApiException) {
+            if (!e.isAuthFailure) failed(session.user.id, unreachable = e.status == 0)
+            throw e
+        }
         val userId = fresh.state.me?.id?.ifEmpty { null } ?: session.user.id
         val previous = prefs.snapshot?.let { runCatching { GpJson.decodeFromString<Snapshot>(it) }.getOrNull() }
         val (events, unresolved) = resolve(diff(previous, userId, fresh), userId, fresh)
@@ -92,6 +145,7 @@ class SyncEngine(
             // Signed out or switched accounts while the requests were in flight.
             if (prefs.session.value?.user?.id != session.user.id) throw ApiException(0, "")
             _data.value = fresh
+            keep(session.user.id, fresh)
             val next = snapshotOf(previous, userId, fresh, unresolved)
             prefs.snapshot = GpJson.encodeToString(Snapshot.serializer(), next)
 
@@ -101,6 +155,46 @@ class SyncEngine(
             ownChanges.clear()
         }
         return fresh
+    }
+
+    private fun failed(user: String, unreachable: Boolean) = writes.locked {
+        if (_data.value != null && prefs.session.value?.user?.id == user) {
+            _outdated.value = Outdated(readAt, unreachable)
+        }
+    }
+
+    /** The copy on this device, if it is this account's and this server's. */
+    private fun copy(): Saved? {
+        val saved = prefs.cache?.let { runCatching { GpJson.decodeFromString<Saved>(it) }.getOrNull() } ?: return null
+        return saved.takeIf { it.user == prefs.session.value?.user?.id && it.server == api.baseUrl }
+    }
+
+    private fun isWorthShowing(data: ServerData?): Boolean {
+        val pair = data?.state?.pair ?: return false
+        return pair.status != "pending"
+    }
+
+    /** [fresh] has just been read: nothing on screen is old, and it may be worth a copy. */
+    private fun keep(user: String, fresh: ServerData) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        _outdated.value = null
+        // A refused list is old or empty: no reason to call the rest old, nor to replace a whole copy.
+        if (fresh.missing.isNotEmpty()) {
+            if (readAt == 0L) readAt = now
+            if (copy()?.data?.state?.pair?.id != fresh.state.pair?.id) prefs.cache = null
+            return
+        }
+        readAt = now
+        if (!isWorthShowing(fresh)) {
+            prefs.cache = null
+            return
+        }
+        val last = kept
+        val unchanged = last != null && last.user == user && last.data == fresh && now - last.at < REWRITE_AFTER
+        if (unchanged && prefs.cache != null) return
+        val saved = Saved(user, api.baseUrl, now, fresh)
+        prefs.cache = GpJson.encodeToString(Saved.serializer(), saved)
+        kept = saved
     }
 
     /**
@@ -162,5 +256,8 @@ class SyncEngine(
 
     private companion object {
         const val DAY = 24 * 60 * 60 * 1000L
+
+        // How far behind the time on an unchanged copy may fall.
+        const val REWRITE_AFTER = 15 * 60 * 1000L
     }
 }

@@ -67,9 +67,11 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -511,15 +513,18 @@ fun Chip(modifier: Modifier = Modifier, content: @Composable RowScope.(TextStyle
 }
 
 @Composable
-fun Banner(text: String) {
-    Txt(
-        text,
-        font(14, 700, colors.tx, 1.45f),
-        Modifier.fillMaxWidth().background(
-            colors.chip,
-            RoundedCornerShape(16.dp),
-        ).padding(horizontal = 16.dp, vertical = 12.dp),
-    )
+fun Banner(text: String, action: String? = null, onAction: () -> Unit = {}) {
+    val box = Modifier.fillMaxWidth().background(colors.chip, RoundedCornerShape(16.dp))
+    val style = font(14, 700, colors.tx, 1.45f)
+    if (action == null) {
+        Txt(text, style, box.padding(horizontal = 16.dp, vertical = 12.dp))
+        return
+    }
+    // A long label goes under the text instead of squeezing it.
+    Column(box.padding(start = 16.dp, end = 4.dp, top = 12.dp)) {
+        Txt(text, style, Modifier.padding(end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        Link(action, onAction, Modifier.align(Alignment.End))
+    }
 }
 
 /** The paw, drawn from the website's 40×40 path. */

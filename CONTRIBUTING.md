@@ -201,7 +201,8 @@ Apple developer account, and the Associated Domains entitlement (commented out i
   notifications, start at login and installers are untried. The macOS build is for Apple silicon only.
 - Desktop installers are unsigned, there is no self-update, and `goodpuppy://` links are not registered with the
   system.
-- The desktop app keeps the session token in a file only the user can read, not in the system's keychain.
+- The desktop app keeps the session token, and the copy of the last data, unencrypted in a file only the user can
+  read, not in the system's keychain.
 - The API is undocumented and was read from the website's JavaScript. Against the real server, sign-in, token
   refresh, home, ledger, shop, settings and the realtime stream (including reconnecting) were checked **read-only,
   as a Puppy**. Everything that changes data, and the shape of a redemption or reward record, was only tested against
@@ -211,3 +212,7 @@ Apple developer account, and the Associated Domains entitlement (commented out i
   phone sleeps is unmeasured.
 - Terms and privacy policy open in the browser, so they are always the current ones.
 - The session token is stored in app-private storage and excluded from backups.
+- So is a copy of the last data read (the group and its invitation code, history, rewards, open requests), for
+  opening the app without a connection. It is removed on sign-out, has no expiry, and nothing can be changed from
+  it offline. On iOS it is in the Keychain, so it stays after the app is deleted, until it is installed again.
+  Opening from it has only been tested against the mock.

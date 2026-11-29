@@ -176,6 +176,8 @@ internal val ZH = mapOf(
     "mode_light" to "浅色",
     "mode_dark" to "深色",
     "notif_section" to "通知",
+    "stale" to "无法刷新。当前数据时间：{when}",
+    "fresh_again" to "已恢复为最新",
     "notif_allow" to "允许通知",
     "notif_instant" to "即时通知",
     "notif_instant_hint" to "保持连接常开，并显示一条常驻通知。关闭时，应用大约每 15 分钟检查一次。",

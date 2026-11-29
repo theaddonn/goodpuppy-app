@@ -51,6 +51,7 @@ import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.data.Settings
 import dev.theaddonn.goodpuppy.data.User
 import dev.theaddonn.goodpuppy.i18n.Strings
+import dev.theaddonn.goodpuppy.notify.Outdated
 import dev.theaddonn.goodpuppy.ui.screens.AccountScreen
 import dev.theaddonn.goodpuppy.ui.screens.InviteScreen
 import dev.theaddonn.goodpuppy.ui.screens.JoinScreen
@@ -73,6 +74,8 @@ class Env(
     val data: ServerData?,
     /** The login record: the signed-in user's name and avatar. */
     val user: User?,
+    /** Set while [data] is old because the server can't be read. */
+    val outdated: Outdated? = null,
 ) {
     val myId: String get() = data?.state?.me?.id?.ifEmpty { null } ?: user?.id.orEmpty()
 
@@ -93,7 +96,8 @@ fun Root(vm: AppViewModel) {
     val settings by vm.graph.prefs.settings.collectAsStateWithLifecycle()
     val session by vm.graph.prefs.session.collectAsStateWithLifecycle()
     val data by vm.graph.engine.data.collectAsStateWithLifecycle()
-    val env = Env(vm, Strings(settings.lang, data?.state?.pair), settings, data, session?.user)
+    val outdated by vm.graph.engine.outdated.collectAsStateWithLifecycle()
+    val env = Env(vm, Strings(settings.lang, data?.state?.pair), settings, data, session?.user, outdated)
     val dark = when (settings.mode) {
         "light" -> false
         "dark" -> true
@@ -116,6 +120,7 @@ fun Root(vm: AppViewModel) {
         onStopOrDispose { if (userId != null) vm.graph.realtime.release() }
     }
 
+    SayWhenItChanges(vm)
     AskForNotifications(env, active = session != null && (route is Route.Main || route is Route.Invite))
 
     val moving = rememberAnimationsEnabled()
@@ -225,6 +230,25 @@ private fun BoxScope.Toast(message: String) {
                 .padding(horizontal = 18.dp, vertical = 14.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
+    }
+}
+
+/** A word when the connection goes, and when what is on screen is current again. */
+@Composable
+private fun SayWhenItChanges(vm: AppViewModel) {
+    LaunchedEffect(vm) {
+        vm.graph.engine.outdated.collect { outdated ->
+            val offline = vm.strings["offline"]
+            if (outdated?.unreachable == true && !vm.saidOffline) {
+                vm.saidOffline = true
+                vm.showToast(offline)
+            } else if (outdated == null && vm.saidOffline) {
+                vm.saidOffline = false
+                // Not over the word on something just done.
+                val free = vm.toast.isEmpty() || vm.toast == offline
+                if (free && vm.graph.engine.data.value != null) vm.showToast(vm.strings["fresh_again"])
+            }
+        }
     }
 }
 

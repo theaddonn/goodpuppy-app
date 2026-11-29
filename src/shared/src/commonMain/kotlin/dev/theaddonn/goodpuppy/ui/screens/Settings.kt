@@ -450,6 +450,8 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
 
     fun leaveGroup() = vm.request {
         env.graph.engine.act(own = { it == Event.RemovedFromGroup }) { it.action("members/leave") }
+        // Left, but not read again: what is held still shows the group.
+        if (env.graph.engine.outdated.value != null) env.graph.engine.forget()
         vm.reset(if (env.graph.engine.data.value?.state?.pair == null) Route.PairUp else Route.Splash)
     }
 

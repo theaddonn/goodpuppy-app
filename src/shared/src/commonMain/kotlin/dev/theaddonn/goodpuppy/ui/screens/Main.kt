@@ -33,6 +33,7 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Tab
 import dev.theaddonn.goodpuppy.ui.TabBar
 import dev.theaddonn.goodpuppy.ui.inert
+import dev.theaddonn.goodpuppy.ui.latest
 import dev.theaddonn.goodpuppy.ui.pageTransition
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -42,6 +43,19 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+/** A day as [dayLabel] names it, and the time on the clock. */
+fun timeLabel(
+    at: Long,
+    t: Strings,
+    now: Instant = Clock.System.now(),
+    zone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    val then = Instant.fromEpochMilliseconds(at)
+    val clock = then.toLocalDateTime(zone)
+    val time = clock.hour.toString().padStart(2, '0') + ":" + clock.minute.toString().padStart(2, '0')
+    return dayLabel(then.toString(), t, now, zone) + " " + time
+}
 
 /** "Today", "Yesterday" or the day and month, in the phone's time zone. */
 fun dayLabel(
@@ -83,9 +97,9 @@ fun MainScreen(env: Env, tab: String) {
         checked = true
     }
     // Redirects only once the server has answered, never on stale data.
-    PageEffect(checked, data?.state) {
+    PageEffect(checked, data?.state, env.outdated == null) {
         val state = data?.state ?: return@PageEffect
-        if (!checked || failed) return@PageEffect
+        if (!checked || (failed && env.outdated != null)) return@PageEffect
         when {
             state.pair == null -> vm.reset(Route.PairUp)
             state.members.size < 2 -> vm.reset(Route.Invite())
@@ -112,8 +126,19 @@ fun MainScreen(env: Env, tab: String) {
     }
     val current = tab.takeIf { id -> tabs.any { it.id == id } } ?: "home"
 
+    // Still shows what it said while it closes.
+    val old = latest(env.outdated)
     val banner: @Composable () -> Unit = {
         Collapse(pair.status == "paused") { Box(Modifier.padding(bottom = 16.dp)) { Banner(t["paused_banner"]) } }
+        Collapse(env.outdated != null) {
+            Box(Modifier.padding(bottom = 16.dp)) {
+                Banner(
+                    t("stale", "when" to timeLabel(old?.at ?: 0, t)),
+                    action = t["retry"],
+                    onAction = { vm.once("refresh") { env.refresh() } },
+                )
+            }
+        }
     }
 
     val moving = LocalMotion.current

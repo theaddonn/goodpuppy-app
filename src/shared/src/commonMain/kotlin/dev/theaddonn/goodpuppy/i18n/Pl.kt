@@ -176,6 +176,8 @@ internal val PL = mapOf(
     "mode_light" to "Jasny",
     "mode_dark" to "Ciemny",
     "notif_section" to "Powiadomienia",
+    "stale" to "Nie udało się odświeżyć. Ostatnia aktualizacja: {when}.",
+    "fresh_again" to "Dane znów aktualne",
     "notif_allow" to "Zezwól na powiadomienia",
     "notif_instant" to "Natychmiastowe powiadomienia",
     "notif_instant_hint" to "Utrzymuje otwarte połączenie i stałe powiadomienie. Bez tego aplikacja sprawdza mniej więcej co 15 minut.",

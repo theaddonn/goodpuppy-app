@@ -14,7 +14,7 @@ interface Platform {
     /** Settings and everything else that isn't secret. */
     val store: KeyValueStore
 
-    /** The session token. */
+    /** The session token, and the copy of the last data. */
     val secrets: KeyValueStore
 
     val notifications: NotificationPlatform

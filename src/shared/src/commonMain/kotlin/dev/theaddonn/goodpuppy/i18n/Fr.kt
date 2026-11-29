@@ -176,6 +176,8 @@ internal val FR = mapOf(
     "mode_light" to "Clair",
     "mode_dark" to "Sombre",
     "notif_section" to "Notifications",
+    "stale" to "Actualisation impossible. Dernière mise à jour : {when}.",
+    "fresh_again" to "De nouveau à jour",
     "notif_allow" to "Autoriser les notifications",
     "notif_instant" to "Notifications instantanées",
     "notif_instant_hint" to "Garde une connexion ouverte, avec une notification permanente. Sinon, l’application vérifie environ toutes les 15 minutes.",

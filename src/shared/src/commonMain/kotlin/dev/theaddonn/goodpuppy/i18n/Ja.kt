@@ -176,6 +176,8 @@ internal val JA = mapOf(
     "mode_light" to "ライト",
     "mode_dark" to "ダーク",
     "notif_section" to "通知",
+    "stale" to "更新できません。{when}時点のデータを表示しています",
+    "fresh_again" to "最新の状態に戻りました",
     "notif_allow" to "通知を許可",
     "notif_instant" to "即時通知",
     "notif_instant_hint" to "常時接続を保ち、固定の通知を表示します。オフの場合は約15分ごとに確認します。",

@@ -176,6 +176,8 @@ internal val DE = mapOf(
     "mode_light" to "Hell",
     "mode_dark" to "Dunkel",
     "notif_section" to "Benachrichtigungen",
+    "stale" to "Aktualisieren nicht möglich. Stand: {when}.",
+    "fresh_again" to "Wieder aktuell",
     "notif_allow" to "Benachrichtigungen erlauben",
     "notif_instant" to "Sofortige Benachrichtigungen",
     "notif_instant_hint" to "Hält eine Verbindung offen, mit einer dauerhaften Benachrichtigung. Ohne das schaut die App etwa alle 15 Minuten nach.",

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.theaddonn.goodpuppy.data.GpState
 import dev.theaddonn.goodpuppy.data.Invite
 import dev.theaddonn.goodpuppy.data.Pair
 import dev.theaddonn.goodpuppy.data.ROLE_OWNER
@@ -83,8 +84,10 @@ import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.pageTransition
 import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Duration.Companion.seconds
 
 private const val SITE = "https://goodpuppy.app"
 private val AVATARS = listOf("p1", "p2", "p3", "p4")
@@ -113,6 +116,9 @@ private fun RoleRow(t: Strings, role: String, onChange: (String) -> Unit) {
     }
 }
 
+/** How long a start waits for the server before showing the copy instead. */
+private val PATIENCE = 4.seconds
+
 @Composable
 fun SplashScreen(env: Env) {
     var offline by remember { mutableStateOf(false) }
@@ -124,8 +130,22 @@ fun SplashScreen(env: Env) {
         if (!env.graph.prefs.settings.value.langChosen) return@PageEffect vm.replace(Route.Lang(null))
         if (env.graph.prefs.session.value == null) return@PageEffect vm.replace(Route.Welcome)
         try {
-            env.graph.engine.refreshTokenIfOld()
-            val state = env.graph.engine.sync().state
+            val engine = env.graph.engine
+            suspend fun read(): GpState {
+                engine.refreshTokenIfOld()
+                return engine.sync().state
+            }
+            val state = if (engine.hasCopy()) {
+                withTimeoutOrNull(PATIENCE) { read() } ?: run {
+                    // Too slow to wait for with a copy at hand. The tabs go on asking.
+                    if (engine.restore(unreachable = false)) {
+                        return@PageEffect vm.replace(Route.Main(vm.takeWantedTab()))
+                    }
+                    read()
+                }
+            } else {
+                read()
+            }
             vm.replace(
                 when {
                     state.pair == null -> Route.PairUp
@@ -137,6 +157,8 @@ fun SplashScreen(env: Env) {
             if (e.status in listOf(401, 403, 404)) {
                 env.graph.signOut()
                 vm.replace(Route.Welcome)
+            } else if (env.graph.engine.restore(unreachable = e.status == 0)) {
+                vm.replace(Route.Main(vm.takeWantedTab()))
             } else {
                 offline = true
             }

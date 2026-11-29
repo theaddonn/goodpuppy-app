@@ -176,6 +176,8 @@ internal val PT = mapOf(
     "mode_light" to "Claro",
     "mode_dark" to "Escuro",
     "notif_section" to "Notificações",
+    "stale" to "Não foi possível atualizar. Dados de: {when}.",
+    "fresh_again" to "Tudo atualizado de novo",
     "notif_allow" to "Permitir notificações",
     "notif_instant" to "Notificações instantâneas",
     "notif_instant_hint" to "Mantém uma conexão aberta, com um aviso fixo. Sem isso, o app verifica a cada 15 minutos, mais ou menos.",

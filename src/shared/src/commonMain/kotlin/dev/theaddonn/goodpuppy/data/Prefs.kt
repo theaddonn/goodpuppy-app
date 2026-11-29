@@ -47,6 +47,8 @@ class Prefs(private val store: KeyValueStore, private val secrets: KeyValueStore
     }
 
     fun setSession(session: Session?) = lock.withLock {
+        // What was read for one account never outlives it on this device.
+        if (session == null || session.user.id != _session.value?.user?.id) cache = null
         secrets.set(KEY_SESSION, session?.let { GpJson.encodeToString(Session.serializer(), it) })
         _session.value = session
     }
@@ -61,6 +63,14 @@ class Prefs(private val store: KeyValueStore, private val secrets: KeyValueStore
         get() = store.get(KEY_SNAPSHOT)
         set(value) = store.set(KEY_SNAPSHOT, value)
 
+    /**
+     * The last data read, for opening the app without a connection. Owned by the sync engine. In
+     * [secrets], so that it is kept out of backups and off other devices like the session is.
+     */
+    var cache: String?
+        get() = secrets.get(KEY_CACHE)
+        set(value) = secrets.set(KEY_CACHE, value)
+
     var askedNotificationPermission: Boolean
         get() = store.get(KEY_ASKED_PERMISSION_V2) == "true"
         set(value) = store.set(KEY_ASKED_PERMISSION_V2, value.toString())
@@ -72,6 +82,7 @@ class Prefs(private val store: KeyValueStore, private val secrets: KeyValueStore
         const val KEY_SETTINGS = "settings"
         const val KEY_SESSION = "session"
         const val KEY_SNAPSHOT = "snapshot"
+        const val KEY_CACHE = "cache"
 
         // 1.0 stored this flag as a boolean, which can't be read as a string.
         const val KEY_ASKED_PERMISSION_V2 = "asked_permission"

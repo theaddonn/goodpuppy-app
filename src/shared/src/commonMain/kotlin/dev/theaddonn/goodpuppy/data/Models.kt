@@ -126,6 +126,7 @@ data class Invite(
 data class AuthResponse(val token: String, val record: User)
 
 /** Everything one sync pulls from the server. The UI and the notifier both read this. */
+@Serializable
 data class ServerData(
     val state: GpState,
     /** Newest first, at most 100 (what the website shows). */

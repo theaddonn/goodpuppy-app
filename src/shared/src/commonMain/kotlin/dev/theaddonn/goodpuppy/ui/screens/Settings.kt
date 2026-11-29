@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.theaddonn.goodpuppy.APP_VERSION
 import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.i18n.Language
@@ -523,6 +524,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
             Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
         }
+        Txt("GoodPuppy $APP_VERSION", font(13, 600, colors.sub), Modifier.align(Alignment.CenterHorizontally))
     }
 
     Sheet(naming && owner, t["names_title"], { naming = false }) {

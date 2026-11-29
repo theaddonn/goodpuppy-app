@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.dev.theaddonn.goodpuppy"],
+        "components": [
+          { "/": "/join" },
+          { "/": "/app/*" }
+        ]
+      }
+    ]
+  }
+}

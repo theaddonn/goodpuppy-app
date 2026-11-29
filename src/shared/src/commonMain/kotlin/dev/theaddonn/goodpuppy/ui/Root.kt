@@ -1,7 +1,7 @@
 package dev.theaddonn.goodpuppy.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -26,14 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +76,12 @@ fun Root(vm: AppViewModel) {
     val session by vm.graph.prefs.session.collectAsStateWithLifecycle()
     val data by vm.graph.engine.data.collectAsStateWithLifecycle()
     val env = Env(vm, Strings(settings.lang, data?.state?.pair), settings, data, session?.user)
-    val palette = palette(settings.palette, settings.dark)
+    val dark = when (settings.mode) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
+    val palette = palette(settings.palette, dark)
     val sheet = remember { mutableStateOf<SheetSpec?>(null) }
     val route = vm.route
 
@@ -102,7 +98,7 @@ fun Root(vm: AppViewModel) {
         onStopOrDispose { if (userId != null) vm.graph.realtime.release() }
     }
 
-    SystemBars(dark = palette.dark)
+    SystemBars(dark = palette.dark, followsSystem = settings.mode == "system")
     AskForNotifications(env, active = session != null && (route is Route.Main || route is Route.Invite))
 
     CompositionLocalProvider(
@@ -129,7 +125,6 @@ fun Root(vm: AppViewModel) {
             }
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
-            ModeButton(env, Modifier.padding(start = 16.dp, top = 10.dp + top))
             sheet.value?.let { SheetLayer(it) }
             if (vm.toast.isNotEmpty()) {
                 Txt(
@@ -144,28 +139,6 @@ fun Root(vm: AppViewModel) {
                         .padding(horizontal = 18.dp, vertical = 14.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModeButton(env: Env, modifier: Modifier) {
-    val c = colors
-    val moon = remember { PathParser().parsePathString("M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z").toPath() }
-    val label = env.t["dark_mode"]
-    Box(
-        modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(c.chip)
-            .tap { env.graph.prefs.updateSettings { it.copy(dark = !it.dark) } }
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(22.dp)) {
-            scale(size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-                drawPath(moon, c.tx, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }

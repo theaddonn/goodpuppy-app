@@ -57,14 +57,15 @@ actual val Nunito: FontFamily by lazy {
 actual val platformTextStyle: PlatformTextStyle? = null
 
 @Composable
-actual fun SystemBars(dark: Boolean) {
+actual fun SystemBars(dark: Boolean, followsSystem: Boolean) {
     SideEffect {
-        // The status bar picks its icon color from the window's style.
+        // The status bar picks its icon color from the window's style. An override also hides the
+        // system's own setting from the app, so there is none while following it.
         val style =
-            if (dark) {
-                UIUserInterfaceStyle.UIUserInterfaceStyleDark
-            } else {
-                UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            when {
+                followsSystem -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+                dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                else -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
             }
         UIApplication.sharedApplication.windows.forEach { (it as? UIWindow)?.overrideUserInterfaceStyle = style }
     }

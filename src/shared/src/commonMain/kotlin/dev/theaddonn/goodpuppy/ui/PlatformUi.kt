@@ -12,7 +12,7 @@ expect val platformTextStyle: PlatformTextStyle?
 
 /** Keeps the status and navigation bar icons readable on the current theme. */
 @Composable
-expect fun SystemBars(dark: Boolean)
+expect fun SystemBars(dark: Boolean, followsSystem: Boolean)
 
 /** False when the user asked the system to reduce motion. */
 @Composable

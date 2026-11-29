@@ -31,7 +31,7 @@ actual val Nunito: FontFamily = FontFamily(nunito(400), nunito(500), nunito(600)
 actual val platformTextStyle: PlatformTextStyle? = PlatformTextStyle(includeFontPadding = false)
 
 @Composable
-actual fun SystemBars(dark: Boolean) {
+actual fun SystemBars(dark: Boolean, followsSystem: Boolean) {
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect

@@ -16,7 +16,10 @@ data class Settings(
      */
     val lang: String = "es",
     val langChosen: Boolean = false,
+    /** Version 1.0's dark mode switch. Only read, to give [mode] its default. */
     val dark: Boolean = false,
+    /** "system", "light" or "dark". */
+    val mode: String = if (dark) "dark" else "system",
     val palette: String = "rosa",
     val instantNotifications: Boolean = false,
 )

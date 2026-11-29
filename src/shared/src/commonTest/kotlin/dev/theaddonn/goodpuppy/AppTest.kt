@@ -66,8 +66,21 @@ class AppTest {
         )
         val prefs = Prefs(old.store, old.secrets)
         assertEquals("menta", prefs.settings.value.palette)
+        assertEquals("dark", prefs.settings.value.mode)
         assertTrue(prefs.settings.value.instantNotifications)
         assertEquals("Alex", assertNotNull(prefs.session.value).user.name)
+    }
+
+    @Test
+    fun `the mode follows the system until one is picked`() {
+        val platform = FakePlatform()
+        fun stored() = Prefs(platform.store, platform.secrets)
+        assertEquals("system", stored().settings.value.mode)
+
+        // Someone who had switched dark mode on, and now goes back to the system's.
+        platform.store.set("settings", """{"dark":true}""")
+        stored().updateSettings { it.copy(mode = "system") }
+        assertEquals("system", stored().settings.value.mode)
     }
 
     private fun viewModel() = AppViewModel(Graph(FakePlatform(), "http://127.0.0.1:1"), SavedStateHandle())

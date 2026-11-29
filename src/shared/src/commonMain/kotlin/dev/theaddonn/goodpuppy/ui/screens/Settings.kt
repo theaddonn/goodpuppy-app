@@ -32,6 +32,7 @@ import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
+import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.Confirm
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Field
@@ -248,6 +249,15 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             }
         }
         Field(t["theme_title"]) { Swatches(env) }
+        Field(t["mode_title"]) {
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("system", "light", "dark").forEach { mode ->
+                    Choice(t["mode_$mode"], env.settings.mode == mode, {
+                        env.graph.prefs.updateSettings { it.copy(mode = mode) }
+                    }, Modifier.weight(1f))
+                }
+            }
+        }
 
         if (owner) {
             Field(t["currency_label"]) {

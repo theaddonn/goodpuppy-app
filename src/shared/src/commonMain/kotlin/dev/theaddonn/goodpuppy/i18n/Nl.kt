@@ -172,6 +172,7 @@ internal val NL = mapOf(
     "role_owner_hint" to "Geeft {pp}, beheert de winkel en keurt inwisselingen goed.",
     "role_puppy_hint" to "Verdient {pp} en wisselt ze in voor beloningen.",
     "mode_title" to "Weergave",
+    "loading" to "Laden",
     "mode_system" to "Systeem",
     "mode_light" to "Licht",
     "mode_dark" to "Donker",

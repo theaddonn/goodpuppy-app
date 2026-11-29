@@ -172,6 +172,7 @@ internal val FR = mapOf(
     "role_owner_hint" to "Donne des {pp}, gère la boutique et approuve les échanges.",
     "role_puppy_hint" to "Gagne des {pp} et les échange contre des récompenses.",
     "mode_title" to "Apparence",
+    "loading" to "Chargement",
     "mode_system" to "Système",
     "mode_light" to "Clair",
     "mode_dark" to "Sombre",

@@ -25,6 +25,7 @@ import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Collapse
 import dev.theaddonn.goodpuppy.ui.Direction
 import dev.theaddonn.goodpuppy.ui.Env
+import dev.theaddonn.goodpuppy.ui.HomeSkeleton
 import dev.theaddonn.goodpuppy.ui.LocalMotion
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PageEffect
@@ -108,11 +109,13 @@ fun MainScreen(env: Env, tab: String) {
 
     val pair = data?.state?.pair
     if (data == null || pair == null) {
+        if (!failed) {
+            HomeSkeleton(t["loading"])
+            return
+        }
         Screen(centered = true) {
-            if (failed) {
-                P(t["offline"], center = true)
-                Btn(t["retry"], { attempt++ }, Modifier.fillMaxWidth())
-            }
+            P(t["offline"], center = true)
+            Btn(t["retry"], { attempt++ }, Modifier.fillMaxWidth())
         }
         return
     }

@@ -172,6 +172,7 @@ internal val IT = mapOf(
     "role_owner_hint" to "Assegna {pp}, gestisce il negozio e approva i riscatti.",
     "role_puppy_hint" to "Guadagna {pp} e li riscatta per avere ricompense.",
     "mode_title" to "Aspetto",
+    "loading" to "Caricamento",
     "mode_system" to "Sistema",
     "mode_light" to "Chiaro",
     "mode_dark" to "Scuro",

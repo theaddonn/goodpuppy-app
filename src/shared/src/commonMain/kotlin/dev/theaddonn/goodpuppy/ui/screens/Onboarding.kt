@@ -66,6 +66,7 @@ import dev.theaddonn.goodpuppy.ui.Err
 import dev.theaddonn.goodpuppy.ui.Field
 import dev.theaddonn.goodpuppy.ui.GpCard
 import dev.theaddonn.goodpuppy.ui.H1
+import dev.theaddonn.goodpuppy.ui.HomeSkeleton
 import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
@@ -163,6 +164,12 @@ fun SplashScreen(env: Env) {
                 offline = true
             }
         }
+    }
+
+    // Someone signed in is on the way to their home page: show its shape meanwhile.
+    if (!offline && env.user != null && env.settings.langChosen) {
+        HomeSkeleton(env.t["loading"])
+        return
     }
 
     // The paw breathes while there is something to wait for.

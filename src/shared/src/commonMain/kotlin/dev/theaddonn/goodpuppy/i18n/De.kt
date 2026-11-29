@@ -172,6 +172,7 @@ internal val DE = mapOf(
     "role_owner_hint" to "Vergibt {pp}, pflegt den Shop und gibt Einlösungen frei.",
     "role_puppy_hint" to "Sammelt {pp} und löst sie für Belohnungen ein.",
     "mode_title" to "Erscheinungsbild",
+    "loading" to "Wird geladen",
     "mode_system" to "System",
     "mode_light" to "Hell",
     "mode_dark" to "Dunkel",

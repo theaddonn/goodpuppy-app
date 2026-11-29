@@ -172,6 +172,7 @@ internal val PL = mapOf(
     "role_owner_hint" to "Przyznaje {pp}, prowadzi sklep i zatwierdza wymiany.",
     "role_puppy_hint" to "Zbiera {pp} i wymienia je na nagrody.",
     "mode_title" to "Wygląd",
+    "loading" to "Wczytywanie",
     "mode_system" to "System",
     "mode_light" to "Jasny",
     "mode_dark" to "Ciemny",

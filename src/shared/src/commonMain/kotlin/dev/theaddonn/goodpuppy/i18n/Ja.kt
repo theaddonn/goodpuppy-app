@@ -172,6 +172,7 @@ internal val JA = mapOf(
     "role_owner_hint" to "{pp}を付与し、ショップを管理して、交換を承認します。",
     "role_puppy_hint" to "{pp}を貯めて、ごほうびと交換します。",
     "mode_title" to "外観",
+    "loading" to "読み込み中",
     "mode_system" to "システム",
     "mode_light" to "ライト",
     "mode_dark" to "ダーク",

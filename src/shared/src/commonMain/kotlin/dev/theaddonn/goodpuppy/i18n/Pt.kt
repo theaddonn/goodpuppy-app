@@ -172,6 +172,7 @@ internal val PT = mapOf(
     "role_owner_hint" to "Dá {pp}, cuida da loja e aprova os resgates.",
     "role_puppy_hint" to "Ganha {pp} e troca por recompensas.",
     "mode_title" to "Aparência",
+    "loading" to "Carregando",
     "mode_system" to "Sistema",
     "mode_light" to "Claro",
     "mode_dark" to "Escuro",

@@ -172,6 +172,7 @@ internal val ZH = mapOf(
     "role_owner_hint" to "发放 {pp}、管理商店并批准兑换。",
     "role_puppy_hint" to "赚取 {pp}，并用它兑换奖励。",
     "mode_title" to "外观",
+    "loading" to "加载中",
     "mode_system" to "跟随系统",
     "mode_light" to "浅色",
     "mode_dark" to "深色",

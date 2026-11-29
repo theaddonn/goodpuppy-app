@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -45,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -116,27 +117,31 @@ fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifie
             // Swallow touches so they don't reach content scrolled underneath. Not `tap`: a clickable bar
             // would be one accessibility element, and VoiceOver could not get at the tabs inside it.
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 12.dp + navBottom()),
+            .padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 9.dp + navBottom()),
         contentAlignment = Alignment.Center,
     ) {
         Row(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             tabs.forEach { tab ->
                 val active = tab.id == current
-                Txt(
-                    tab.label,
-                    font(
-                        14,
-                        if (active) 800 else 700,
-                        if (active) c.ghost else c.sub,
-                    ).copy(textAlign = TextAlign.Center),
+                val tint = if (active) c.ghost else c.sub
+                Column(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
                         .tap(role = Role.Tab) { onSelect(tab.id) }
-                        .semantics { selected = active }
-                        .padding(vertical = 12.dp),
-                    maxLines = 1,
-                )
+                        // One element per tab, also for VoiceOver.
+                        .semantics(mergeDescendants = true) { selected = active },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    val pill = if (active) c.chip else Color.Transparent
+                    Box(
+                        Modifier.size(56.dp, 30.dp).background(pill, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TabIcon(tab.id, filled = active, tint = tint, behind = c.chip)
+                    }
+                    Txt(tab.label, font(12, if (active) 800 else 700, tint), maxLines = 1)
+                }
             }
         }
     }

@@ -6,29 +6,26 @@ the website and looks like it, with every screen in eleven languages.
 
 ## Build
 
-Needs JDK 21 and the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS and desktop
-builds.
+Needs JDK 21, the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS and desktop
+builds, and [just](https://just.systems) 1.27 or newer.
+
+Every command is a recipe in the [justfile](justfile), which the commit hook and CI use too. `just` lists them.
 
 ```sh
-./gradlew :androidApp:assembleRelease        # src/androidApp/build/outputs/apk/release/
+just apk        # src/androidApp/build/outputs/apk/release/
 ```
-
-A signed release needs `~/.config/goodpuppy-android/keystore.properties` (`storeFile`, `storePassword`,
-`keyAlias`, `keyPassword`). **Back up that file and the keystore:** without them an installed app can't be
-updated, only uninstalled and reinstalled. Without the file the release APK is left unsigned.
 
 iOS, on a Mac with Xcode 26.4 and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
 ```sh
-cd src/iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs Gradle itself
+just ipa                                                         # GoodPuppy-unsigned.ipa
+cd src/iosApp && xcodegen generate && open GoodPuppy.xcodeproj   # or work in Xcode, which runs Gradle itself
 ```
 
 Desktop, each installer only on its own system (the installer carries the JDK that runs Gradle, so use 21):
 
 ```sh
-./gradlew :desktopApp:packageDeb :desktopApp:packagePortable   # Linux
-./gradlew :desktopApp:packageMsi                               # Windows
-./gradlew :desktopApp:packageDmg                               # macOS
+just package    # Linux: .deb and .tar.gz; Windows: .msi; macOS: .dmg
 ```
 
 The results are in `src/desktopApp/build/compose/binaries/main/`. Installed copies are matched for upgrades by the
@@ -40,30 +37,36 @@ run it. Without a Mac, the iOS workflow builds the app.
 ## Lint and format
 
 ```sh
-tools/lint.sh           # check
-tools/lint.sh --fix     # format
-git config core.hooksPath .githooks    # once per clone: check before each commit
+just lint     # check
+just fmt      # format
+just hooks    # once per clone: check before each commit
 ```
 
-Kotlin is checked with [ktlint](https://pinterest.github.io/ktlint/) (rules in `.editorconfig`), shell scripts
-with `shellcheck` if it is installed.
+Kotlin is checked with [ktlint](https://pinterest.github.io/ktlint/) (rules in `.editorconfig`), shell scripts,
+including those in the justfile, with `shellcheck` if it is installed.
 
 ### CI
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `lint.yml` | Every push and pull request | `tools/lint.sh` |
+| `lint.yml` | Every push and pull request | `just lint` |
 | `android.yml` | Every push and pull request | Tests against the mock, debug APK; desktop tests and app image on Linux; blocks goodpuppy.app on the runners |
 | `ios.yml` | By hand (*Run workflow*), and for releases | The unsigned `.ipa` |
 | `desktop.yml` | By hand, and for releases | Desktop tests on all three systems; `.deb`, `.tar.gz`, `.msi`, `.dmg` |
 | `release.yml` | A pushed `v*` tag | Tests, signed APK, unsigned `.ipa` and desktop installers, GitHub release |
 
+The workflows run recipes too; those only they need start with `ci-`.
+
 ## Releasing
 
 1. Set the new version in `src/androidApp/build.gradle.kts` (`versionName`, and raise `versionCode`),
-   `src/iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and `APP_VERSION` in `Graph.kt`, which
-   the desktop installers take theirs from.
-2. Commit, push, then `git tag v1.2.3 && git push origin v1.2.3`.
+   `src/iosApp/project.yml` (`MARKETING_VERSION`, and `CURRENT_PROJECT_VERSION` to match `versionCode`) and
+   `APP_VERSION` in `Graph.kt`, which the desktop installers take theirs from. `just versions` shows all of them.
+2. Commit, push and wait for CI.
+3. `just release-check`. It checks that the versions agree and are new, that `main` is clean and pushed, that CI
+   passed and that the signing secrets are set (these two need a signed-in [gh](https://cli.github.com)). It
+   publishes nothing.
+4. `git tag v1.2.3 && git push origin v1.2.3`
 
 The workflow signs with the release key from the repository's Actions secrets (`ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
@@ -74,12 +77,19 @@ The server is a small personal machine, so development runs against a mock
 ([tools/mock-server](tools/mock-server/README.md)):
 
 ```sh
-python3 -I tools/mock-server/server.py --port 8090
+just check          # before pushing: lint, tests and builds; starts the mock if it isn't running
+just test           # the same without lint
+just mock           # the mock, for the two below
+just run-desktop    # the desktop app
+just run-android    # the app on a running Android emulator
+```
+
+The mock is on port 8090; `just mock_port=9000 check` uses another. To run single Gradle tasks with the mock up:
+
+```sh
 GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:testAndroidHostTest     # on a Mac also :shared:iosSimulatorArm64Test
-./gradlew :androidApp:installDebug -Pgoodpuppy.baseUrl=http://10.0.2.2:8090 # Android emulator
 GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :desktopApp:test
 GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:jvmTest
-GP_BASE_URL=http://127.0.0.1:8090 ./gradlew :desktopApp:run                 # the desktop app
 ```
 
 Run the test tasks that use the mock one at a time: they reset it under each other.
@@ -98,7 +108,8 @@ may be pointed elsewhere.
 | `src/androidApp/` | Activity, notifications, worker, foreground service |
 | `src/iosApp/` | The Swift entry point and the XcodeGen project |
 | `src/desktopApp/` | The desktop app: window and tray (`ui/`), notifications (`notify/`), storage and system calls (`system/`) |
-| `tools/` | The mock server, the lint script and CI helpers |
+| `tools/` | The mock server and CI helpers |
+| `justfile` | Every command, also for the commit hook and CI |
 
 In `commonMain`:
 

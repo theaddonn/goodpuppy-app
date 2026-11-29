@@ -18,15 +18,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: '1.58.0'
+
       - name: Check that the tag matches the version
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          grep -qF "versionName = \"$version\"" src/androidApp/build.gradle.kts
-          grep -qF "MARKETING_VERSION: \"$version\"" src/iosApp/project.yml
-          grep -qF "APP_VERSION = \"$version\"" src/shared/src/commonMain/kotlin/dev/theaddonn/goodpuppy/Graph.kt
+        run: just versions "${GITHUB_REF_NAME#v}"
 
       - name: Block the real server
-        run: bash tools/ci/block-real-server.sh
+        run: just ci-block-real-server
 
       # No Gradle cache here: nothing from a build that holds the signing key is kept.
       - uses: actions/setup-java@v6
@@ -35,13 +35,11 @@ jobs:
           java-version: 21
 
       - name: Start the mock server
-        run: bash tools/ci/start-mock.sh "$RUNNER_TEMP/mock-server.log"
+        run: just ci-start-mock "$RUNNER_TEMP/mock-server.log"
 
       # Before the signing key exists on this machine.
       - name: Test
-        env:
-          GP_MOCK_URL: http://127.0.0.1:8090
-        run: ./gradlew :shared:testAndroidHostTest
+        run: just ci-test-shared
 
       - name: Build the signed APK
         env:
@@ -49,22 +47,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/keystore.properties"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-          printf '%s\n' "storeFile=$RUNNER_TEMP/release.jks" "storePassword=$KEYSTORE_PASSWORD" \
-            "keyAlias=$KEY_ALIAS" "keyPassword=$KEY_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
-          ./gradlew :androidApp:assembleRelease "-Pgoodpuppy.keystoreProperties=$RUNNER_TEMP/keystore.properties"
+        run: just ci-signed-apk
 
-      # An APK signed with any other key could not update an installed app.
       - name: Check the signature
-        run: |
-          apk=src/androidApp/build/outputs/apk/release/androidApp-release.apk
-          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$apksigner" verify --print-certs "$apk" |
-            grep -i 8a9e688e204059e177e19a8b092595c89b8510f594d2fcf5d697445141098357
-          cp "$apk" "GoodPuppy-${GITHUB_REF_NAME#v}.apk"
+        run: just verify-apk "GoodPuppy-${GITHUB_REF_NAME#v}.apk"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -85,6 +71,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For the justfile.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: '1.58.0'
+
       - uses: actions/download-artifact@v8
         with:
           name: android-apk
@@ -101,38 +96,4 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          mv GoodPuppy-unsigned.ipa "GoodPuppy-$version-unsigned.ipa"
-          # Wherever the upload put them below desktop/: exactly one of each, or mv fails.
-          take() { mv "$(find desktop -name "$1")" "$2"; }
-          take '*.deb' "GoodPuppy-$version-linux-x64.deb"
-          take '*.tar.gz' "GoodPuppy-$version-linux-x64.tar.gz"
-          take '*.msi' "GoodPuppy-$version-windows-x64.msi"
-          take '*.dmg' "GoodPuppy-$version-macos-arm64.dmg"
-          files=("GoodPuppy-$version"*)
-          sha256sum "${files[@]}" > SHA256SUMS
-          cat > notes.md <<NOTES
-          An unofficial client for goodpuppy.app, not made or endorsed by the site.
-
-          - **Android 8+:** install \`GoodPuppy-$version.apk\`.
-          - **iOS 15+:** sideload \`GoodPuppy-$version-unsigned.ipa\`, for example with Sideloadly or AltStore.
-            iOS decides when the app may check in the background, so notifications can be hours late.
-          - **Linux (x64):** on Debian 13, Ubuntu 24.04 or newer,
-            \`sudo apt install ./GoodPuppy-$version-linux-x64.deb\`. Elsewhere, unpack
-            \`GoodPuppy-$version-linux-x64.tar.gz\` and run \`GoodPuppy/bin/GoodPuppy\`.
-          - **Windows 10 and 11 (x64):** run \`GoodPuppy-$version-windows-x64.msi\`. It installs for your user only.
-          - **macOS (Apple silicon):** open \`GoodPuppy-$version-macos-arm64.dmg\` and drag the app to Applications.
-
-          The desktop installers are not signed, so the system will warn you:
-
-          - Windows SmartScreen says *Windows protected your PC*: choose *More info*, then *Run anyway*.
-          - macOS Gatekeeper says it cannot verify the app: close the message, then choose *Open Anyway* under
-            *System Settings → Privacy & Security*. If it calls the app damaged instead, run
-            \`xattr -dr com.apple.quarantine /Applications/GoodPuppy.app\` in Terminal.
-
-          \`SHA256SUMS\` lists the checksum of every download.
-          NOTES
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "GoodPuppy $version" --notes-file notes.md \
-            "${files[@]}" SHA256SUMS
+        run: just ci-publish

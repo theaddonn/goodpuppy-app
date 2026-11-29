@@ -10,3 +10,4 @@ keystore.properties
 __pycache__/
 *.apk
 *.aab
+*.ipa

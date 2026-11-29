@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.theaddonn.goodpuppy.data.Member
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.data.ServerData
+import dev.theaddonn.goodpuppy.ui.AVATAR_PAW
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Badge
 import dev.theaddonn.goodpuppy.ui.Env
@@ -63,16 +64,21 @@ import dev.theaddonn.goodpuppy.ui.TabItem
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Tooltip
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.avatarDisc
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.headerHeight
+import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.ruledBelow
 import dev.theaddonn.goodpuppy.ui.shortWindow
 import dev.theaddonn.goodpuppy.ui.statusTop
 import dev.theaddonn.goodpuppy.ui.tap
 
 private const val SETTINGS = "settings"
+
+/** The paw's share of the app's mark. */
+private const val MARK_PAW = 0.6f
 
 /** The card-coloured column down the left, as far as it reaches under a phone's notch and bars. */
 @Composable
@@ -93,9 +99,9 @@ private fun Modifier.side(): Modifier {
 }
 
 @Composable
-private fun Mark(size: Int) {
-    Box(Modifier.size(size.dp).background(colors.pk, CircleShape), contentAlignment = Alignment.Center) {
-        Paw((size * 0.6f).dp)
+private fun Mark(size: Int, modifier: Modifier = Modifier) {
+    Box(modifier.size(size.dp).background(colors.pk, CircleShape), contentAlignment = Alignment.Center) {
+        Paw((size * MARK_PAW).dp)
     }
 }
 
@@ -258,7 +264,9 @@ private fun Me(env: Env, data: ServerData, settings: Tab, on: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(env.user?.avatarKey, 40.dp)
+                // As on a phone, the launch animation's paw comes to rest in one's own avatar.
+                val landing = Modifier.pawLanding(avatarDisc(env.user?.avatarKey), AVATAR_PAW)
+                Avatar(env.user?.avatarKey, 40.dp, landing)
                 Column(Modifier.weight(1f)) {
                     Txt(name, font(15, 700, c.tx), maxLines = 1)
                     data.state.role?.let { Txt(env.t.role(it), font(13, 600, c.sub), maxLines = 1) }
@@ -290,7 +298,8 @@ internal fun NavRail(env: Env, tabs: List<Tab>, current: String) {
         ) {
             // On a phone on its side there is no room for the paw as well as the tabs.
             if (!shortWindow()) {
-                Mark(40)
+                // Nobody's avatar is on a rail, so the launch animation ends here.
+                Mark(40, Modifier.pawLanding(colors.pk, MARK_PAW))
                 Spacer(Modifier.height(4.dp))
             }
             pages.forEach { tab -> key(tab.id) { Item(tab) } }

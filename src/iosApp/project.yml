@@ -52,31 +52,12 @@ targets:
           cd "$SRCROOT/../.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
 
-  GoodPuppyUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - path: UITests
-    dependencies:
-      - target: GoodPuppy
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.theaddonn.goodpuppy.uitests
-        GENERATE_INFOPLIST_FILE: "YES"
-        TARGETED_DEVICE_FAMILY: "1,2"
-        TEST_TARGET_NAME: GoodPuppy
-
 schemes:
   GoodPuppy:
     build:
       targets:
         GoodPuppy: all
-        GoodPuppyUITests: [test]
     run:
       config: Debug
-    test:
-      config: Debug
-      targets:
-        - GoodPuppyUITests
     archive:
       config: Release

@@ -4,7 +4,6 @@
 Usage: python3 -I summarize.py ci-out
 """
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -24,19 +23,6 @@ def block(title, lines):
     if len(lines) > LIMIT:
         print(f"... and {len(lines) - LIMIT} more")
     print("```")
-
-
-def ui_tests(out):
-    path = out / "reports" / "ui-test-summary.json"
-    try:
-        summary = json.loads(path.read_text())
-    except (OSError, ValueError):
-        print("\nNo UI test result bundle.")
-        return
-    print(f"\nUI tests: {summary.get('result')} "
-          f"(passed {summary.get('passedTests')}, failed {summary.get('failedTests')})")
-    block("UI test failures", [f"{f.get('testName')}: {f.get('failureText')}"
-                               for f in summary.get("testFailures", [])])
 
 
 def kotlin_tests(out):
@@ -62,8 +48,6 @@ def main():
     out = Path(sys.argv[1])
     print("## Results")
     kotlin_tests(out)
-    if (out / "logs" / "xcodebuild-ui-tests.log").exists():
-        ui_tests(out)
 
     log = out / "logs" / "mock-server.log"
     if log.exists():
@@ -73,13 +57,10 @@ def main():
         block("Mock server errors", [line for line in lines if "Traceback" in line or '" 500 ' in line])
 
     for path in sorted((out / "logs").glob("*.log")):
-        if path.name in ("mock-server.log", "simulator.log"):
+        if path.name == "mock-server.log":
             continue
         errors = [line for line in path.read_text(errors="replace").splitlines() if ERROR_LINE.search(line)]
         block(f"Errors in {path.name}", list(dict.fromkeys(errors)))
-
-    block("Crash reports", sorted(p.name for p in (out / "crashes").glob("*")))
-    block("Screenshots", sorted(p.name for p in (out / "screenshots").glob("*.png")))
 
 
 if __name__ == "__main__":

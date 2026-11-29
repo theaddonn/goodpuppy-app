@@ -1,13 +1,13 @@
 # Contributing
 
 An unofficial client for [goodpuppy.app](https://goodpuppy.app/app/home), written in Kotlin Multiplatform with
-Compose Multiplatform: one code base, two apps. It signs in with a normal GoodPuppy account, uses the same API as
-the website and looks like it, with every screen in eleven
-languages.
+Compose Multiplatform: one code base for Android, iOS, Linux, Windows and macOS. It signs in with a normal GoodPuppy account, uses the same API as
+the website and looks like it, with every screen in eleven languages.
 
 ## Build
 
-Needs JDK 21 and the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS builds.
+Needs JDK 21 and the Android SDK (`sdk.dir` in `local.properties`, or `ANDROID_HOME`), also for iOS and desktop
+builds.
 
 ```sh
 ./gradlew :androidApp:assembleRelease        # src/androidApp/build/outputs/apk/release/
@@ -22,6 +22,17 @@ iOS, on a Mac with Xcode 26.4 and [XcodeGen](https://github.com/yonaskolb/XcodeG
 ```sh
 cd src/iosApp && xcodegen generate && open GoodPuppy.xcodeproj    # Xcode runs Gradle itself
 ```
+
+Desktop, each installer only on its own system (the installer carries the JDK that runs Gradle, so use 21):
+
+```sh
+./gradlew :desktopApp:packageDeb :desktopApp:packagePortable   # Linux
+./gradlew :desktopApp:packageMsi                               # Windows
+./gradlew :desktopApp:packageDmg                               # macOS
+```
+
+The results are in `src/desktopApp/build/compose/binaries/main/`. Installed copies are matched for upgrades by the
+package name `goodpuppy`, the Windows `upgradeUuid` and the macOS `bundleID`: never change them.
 
 Linux and Windows can type-check the iOS Kotlin (`./gradlew :shared:compileKotlinIosArm64`) but can't link or
 run it. Without a Mac, the iOS workflow builds the app.
@@ -42,14 +53,16 @@ with `shellcheck` if it is installed.
 | Workflow | Runs | Does |
 |---|---|---|
 | `lint.yml` | Every push and pull request | `tools/lint.sh` |
-| `android.yml` | Every push and pull request | Tests against the mock, debug APK; blocks goodpuppy.app on the runner |
+| `android.yml` | Every push and pull request | Tests against the mock, debug APK; desktop tests and app image on Linux; blocks goodpuppy.app on the runners |
 | `ios.yml` | By hand (*Run workflow*), and for releases | The unsigned `.ipa` |
-| `release.yml` | A pushed `v*` tag | Tests, signed APK, unsigned `.ipa`, GitHub release |
+| `desktop.yml` | By hand, and for releases | Desktop tests on all three systems; `.deb`, `.tar.gz`, `.msi`, `.dmg` |
+| `release.yml` | A pushed `v*` tag | Tests, signed APK, unsigned `.ipa` and desktop installers, GitHub release |
 
 ## Releasing
 
 1. Set the new version in `src/androidApp/build.gradle.kts` (`versionName`, and raise `versionCode`),
-   `src/iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and `APP_VERSION` in `Graph.kt`.
+   `src/iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and `APP_VERSION` in `Graph.kt`, which
+   the desktop installers take theirs from.
 2. Commit, push, then `git tag v1.2.3 && git push origin v1.2.3`.
 
 The workflow signs with the release key from the repository's Actions secrets (`ANDROID_KEYSTORE_BASE64`,
@@ -64,20 +77,27 @@ The server is a small personal machine, so development runs against a mock
 python3 -I tools/mock-server/server.py --port 8090
 GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:testAndroidHostTest     # on a Mac also :shared:iosSimulatorArm64Test
 ./gradlew :androidApp:installDebug -Pgoodpuppy.baseUrl=http://10.0.2.2:8090 # Android emulator
+GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :desktopApp:test
+GP_MOCK_URL=http://127.0.0.1:8090 ./gradlew :shared:jvmTest
+GP_BASE_URL=http://127.0.0.1:8090 ./gradlew :desktopApp:run                 # the desktop app
 ```
 
+Run the test tasks that use the mock one at a time: they reset it under each other.
+
 Without `GP_MOCK_URL` the tests that need a server skip themselves. Add `-Pgoodpuppy.minifyDebug` to check the
-shrunk Android build. A debug iOS build takes the server from the `GP_BASE_URL` environment variable. Only debug
-builds may be pointed elsewhere.
+shrunk Android build. A debug iOS build takes the server from the `GP_BASE_URL` environment variable, as does the
+desktop app when started by Gradle, which then keeps its files apart from an installed copy's. Only these builds
+may be pointed elsewhere.
 
 ## How it's put together
 
 | Path | Contents |
 |---|---|
 | `src/shared/src/commonMain/` | Nearly everything, see below |
-| `src/shared/src/androidMain/`, `iosMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
+| `src/shared/src/androidMain/`, `iosMain/`, `jvmMain/` | HTTP engine, font, system bars; on iOS also notifications, storage and background refresh |
 | `src/androidApp/` | Activity, notifications, worker, foreground service |
 | `src/iosApp/` | The Swift entry point and the XcodeGen project |
+| `src/desktopApp/` | The desktop app: window and tray (`ui/`), notifications (`notify/`), storage and system calls (`system/`) |
 | `tools/` | The mock server, the lint script and CI helpers |
 
 In `commonMain`:
@@ -141,6 +161,19 @@ The website has no push service, so the phone has to find out by itself, and the
 Timely notifications on iOS would need Apple's push service and a server that sends through it, which neither
 the site nor this app has.
 
+### Desktop
+
+The app hears about changes for as long as it runs, holding the realtime stream and checking every 15 minutes in
+case it missed something. Nothing arrives once it has quit. Closing the window keeps it in the tray, where there
+is one, and it can start at login.
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| Notifications | The desktop's own (D-Bus) | Tray messages | Through AppleScript, so they count as Script Editor's |
+| Approve / Reject | Buttons, where the notification server has them | In the app | In the app |
+| A click opens the app | Yes | Yes | No |
+| Tray | KDE and others with an X11 tray; GNOME needs an extension | Yes | Menu bar |
+
 While the app is open, it updates live either way.
 
 Things you do in the app don't notify you. Things you do on the website with the same account can.
@@ -161,6 +194,11 @@ Apple developer account, and the Associated Domains entitlement (commented out i
 
 ## Known limits
 
+- On desktop, only Linux has been run by hand. Windows and macOS are built and unit-tested in CI; their tray,
+  notifications, start at login and installers are untried. The macOS build is for Apple silicon only.
+- Desktop installers are unsigned, there is no self-update, and `goodpuppy://` links are not registered with the
+  system.
+- The desktop app keeps the session token in a file only the user can read, not in the system's keychain.
 - The API is undocumented and was read from the website's JavaScript. Against the real server, sign-in, token
   refresh, home, ledger, shop, settings and the realtime stream (including reconnecting) were checked **read-only,
   as a Puppy**. Everything that changes data, and the shape of a redemption or reward record, was only tested against

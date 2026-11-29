@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.theaddonn.goodpuppy.data.ApiException
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.data.Settings
 import dev.theaddonn.goodpuppy.data.User
@@ -67,6 +68,15 @@ class Env(
     val myId: String get() = data?.state?.me?.id?.ifEmpty { null } ?: user?.id.orEmpty()
 
     val graph get() = vm.graph
+
+    /** Asks the server for news now, for someone who pulled a page down. */
+    suspend fun refresh() {
+        try {
+            graph.engine.sync()
+        } catch (e: ApiException) {
+            vm.showToast(vm.strings.serverError(e.status, e.serverMessage))
+        }
+    }
 }
 
 @Composable

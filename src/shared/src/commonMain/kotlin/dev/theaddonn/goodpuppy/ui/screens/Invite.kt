@@ -144,6 +144,7 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
 
     if (waiting) {
         Screen(
+            onRefresh = env::refresh,
             bottom = {
                 if (hours > 0) {
                     Btn(t["share"], ::share, Modifier.fillMaxWidth())
@@ -172,6 +173,7 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
         }
     } else {
         Screen(
+            onRefresh = env::refresh,
             bottom = {
                 if (hours > 0) {
                     Btn(t["share"], ::share, Modifier.fillMaxWidth())

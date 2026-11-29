@@ -53,7 +53,7 @@ private fun PageHeading(title: String, sub: String) {
 @Composable
 fun LedgerTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val t = env.t
-    Screen(tabs = true) {
+    Screen(tabs = true, onRefresh = env::refresh) {
         banner()
         PageHeading(t["ledger_title"], t["ledger_sub"])
         if (data.ledger.isEmpty()) P(t["no_moves"]) else LedgerLines(env, data, data.ledger)
@@ -129,7 +129,7 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true) {
+    Screen(tabs = true, onRefresh = env::refresh) {
         banner()
         Row(
             Modifier.fillMaxWidth(),
@@ -237,7 +237,7 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val owner = data.isOwner
     var promoting by remember { mutableStateOf<Member?>(null) }
 
-    Screen(tabs = true) {
+    Screen(tabs = true, onRefresh = env::refresh) {
         banner()
         PageHeading(t["puppies_title"], t["members_sub"])
         if (!owner) P(t["owners_only"], small = true)

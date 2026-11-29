@@ -151,7 +151,7 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true) {
+    Screen(tabs = true, onRefresh = env::refresh) {
         banner()
         Row(
             Modifier.fillMaxWidth(),

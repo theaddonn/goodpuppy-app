@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,16 +58,20 @@ fun navBottom() = WindowInsets.navigationBars.asPaddingValues().calculateBottomP
 
 /**
  * `.screen`: a scrolling, centred column at most 480 wide. Anything in [bottom] is what follows the
- * website's `.grow` spacer, pushed to the end of the viewport.
+ * website's `.grow` spacer, pushed to the end of the viewport. With [onRefresh], pulling the page down
+ * from its top reloads it.
  */
 @Composable
 fun Screen(
     tabs: Boolean = false,
     centered: Boolean = false,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val pull = onRefresh?.let { rememberPullState(it) }
+    val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
         val viewport = maxHeight
         val top = 56.dp + statusTop()
         val end = (if (tabs) 100.dp else 32.dp) + navBottom()
@@ -99,6 +104,7 @@ fun Screen(
                 )
             }
         }
+        if (pull != null) PullIndicator(pull, top = statusTop())
     }
 }
 

@@ -91,6 +91,7 @@ import dev.theaddonn.goodpuppy.ui.pageTransition
 import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -110,7 +111,9 @@ private fun Hero(size: Dp, top: Dp, paw: Dp? = null, content: @Composable () -> 
     val launch = LocalLaunch.current
     val greeted = remember { launch != null }
     val pop = if (greeted) Modifier else Modifier.popIn(0.6f, bounce = true)
-    Box(Modifier.fillMaxWidth().padding(top = top), contentAlignment = Alignment.Center) {
+    // The frame of a wide window already keeps it off the top.
+    val above = if (windowClass().wide) 0.dp else top
+    Box(Modifier.fillMaxWidth().padding(top = above), contentAlignment = Alignment.Center) {
         Box(
             landing.then(pop).size(size).clip(CircleShape).background(colors.pk),
             contentAlignment = Alignment.Center,
@@ -328,6 +331,7 @@ fun ProfileScreen(env: Env) {
                 maxLength = 40,
                 capitalization = KeyboardCapitalization.Words,
                 label = t["your_name"],
+                autoFocus = true,
             )
         }
         Field(t["pick_avatar"]) {
@@ -427,6 +431,7 @@ fun AccountScreen(env: Env) {
                     },
                     placeholder = "tu@correo.com",
                     keyboard = KeyboardType.Email,
+                    autoFocus = true,
                     imeAction = ImeAction.Next,
                     label = t["email"],
                 )
@@ -498,7 +503,7 @@ fun LoginScreen(env: Env) {
             Field(t["email"]) {
                 Input(email, {
                     email = it
-                }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"])
+                }, keyboard = KeyboardType.Email, imeAction = ImeAction.Next, label = t["email"], autoFocus = true)
             }
             Field(t["password"]) {
                 Input(password, {

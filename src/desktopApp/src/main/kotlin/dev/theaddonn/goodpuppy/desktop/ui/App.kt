@@ -1,22 +1,34 @@
 package dev.theaddonn.goodpuppy.desktop.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.lifecycle.SavedStateHandle
 import dev.theaddonn.goodpuppy.Graph
+import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.desktop.DESKTOP_ENTRY
 import dev.theaddonn.goodpuppy.desktop.Os
 import dev.theaddonn.goodpuppy.desktop.notify.DesktopNotifications
 import dev.theaddonn.goodpuppy.desktop.system.DesktopPlatform
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.AppViewModel
+import dev.theaddonn.goodpuppy.ui.KeyboardNav
 import dev.theaddonn.goodpuppy.ui.Root
+import dev.theaddonn.goodpuppy.ui.trackPointer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -107,20 +119,21 @@ fun runApp(os: Os, directory: Path, baseUrl: String, args: List<String>, asks: A
                 memory.save()
             }
         }
+        // Like a messenger's, the title counts what waits for an answer, for the taskbar to show.
+        val waiting by remember {
+            graph.engine.data.map { data -> data?.takeIf { it.state.role == ROLE_OWNER }?.state?.pending ?: 0 }
+        }.collectAsState(0)
         Window(
             onCloseRequest = shell::close,
             state = shell.window,
             visible = shell.visible,
-            title = "GoodPuppy",
+            title = if (waiting > 0) "($waiting) GoodPuppy" else "GoodPuppy",
             icon = icon,
             onPreviewKeyEvent = { event ->
+                // Tab is Compose's to act on; it only says that the focus is now worth showing.
+                if (event.key == Key.Tab && event.type == KeyEventType.KeyDown) KeyboardNav.active = true
                 val shortcut = shortcut(event, mac = os == Os.MACOS)
-                when (shortcut) {
-                    Shortcut.CLOSE -> shell.close()
-                    Shortcut.QUIT -> shell.quit()
-                    Shortcut.REFRESH -> shell.refresh()
-                    null -> {}
-                }
+                if (shortcut != null) shell.carryOut(shortcut)
                 shortcut != null
             },
         ) {
@@ -128,7 +141,7 @@ fun runApp(os: Os, directory: Path, baseUrl: String, args: List<String>, asks: A
             // Not requestFocus(): that takes the keyboard from Compose to the bare frame.
             LaunchedEffect(shell.raised) { if (shell.raised > 0) window.toFront() }
             if (shell.visible) SettleSize(memory)
-            Root(viewModel)
+            Box(Modifier.trackPointer()) { Root(viewModel) }
         }
     }
 }

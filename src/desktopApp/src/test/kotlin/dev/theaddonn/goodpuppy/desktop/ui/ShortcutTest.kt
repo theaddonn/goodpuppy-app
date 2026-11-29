@@ -24,6 +24,18 @@ class ShortcutTest {
     }
 
     @Test
+    fun `numbers ask for the tabs in order`() {
+        assertEquals(0, shortcut(down(Key.One, ctrl = true), mac = false)?.page)
+        assertEquals(4, shortcut(down(Key.Five, meta = true), mac = true)?.page)
+        assertEquals(1, shortcut(down(Key.NumPad2, ctrl = true), mac = false)?.page)
+        assertNull(Shortcut.SETTINGS.page)
+        assertEquals(Shortcut.NEW, shortcut(down(Key.N, ctrl = true), mac = false))
+        assertEquals(Shortcut.SEARCH, shortcut(down(Key.F, ctrl = true), mac = false))
+        assertEquals(Shortcut.SETTINGS, shortcut(down(Key.Comma, ctrl = true), mac = false))
+        assertNull(shortcut(down(Key.One), mac = false))
+    }
+
+    @Test
     fun `leaves typing alone`() {
         assertNull(shortcut(down(Key.Q), mac = false))
         assertNull(shortcut(down(Key.Q, ctrl = true, alt = true), mac = false), "AltGr+Q types @")

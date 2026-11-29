@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.theaddonn.goodpuppy.APP_VERSION
@@ -63,6 +67,7 @@ import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PALETTES
+import dev.theaddonn.goodpuppy.ui.Pane
 import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
@@ -77,6 +82,7 @@ import dev.theaddonn.goodpuppy.ui.motion
 import dev.theaddonn.goodpuppy.ui.paletteAccent
 import dev.theaddonn.goodpuppy.ui.rememberNotificationPermissionRequest
 import dev.theaddonn.goodpuppy.ui.tap
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -96,7 +102,8 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 /** A heading that stays with what it heads, closer to it than to what comes before. */
 @Composable
 private fun Titled(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // As far under its heading as the cards of the other wide pages are.
+    Column(verticalArrangement = Arrangement.spacedBy(if (windowClass().wide) 12.dp else 8.dp)) {
         Section(title)
         content()
     }
@@ -122,7 +129,7 @@ private fun Action(
     opens: Boolean = false,
 ) {
     val arrow = colors.sub
-    val wash = PressFeedback(wash = colors.tx.copy(alpha = 0.07f))
+    val wash = PressFeedback(wash = colors.tx.copy(alpha = 0.07f), corner = 0.dp, inside = true)
     Row(
         Modifier
             .fillMaxWidth()
@@ -152,12 +159,14 @@ private fun Action(
 
 /** The colour themes as one row of dots, with the chosen one's name beside the title. */
 @Composable
-private fun Swatches(env: Env) {
+private fun Swatches(env: Env, spread: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Txt(env.t["theme_title"], font(14, 700, colors.tx))
         Txt(env.t["pal_${env.settings.palette}"], font(14, 600, colors.sub))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    // Spread over a phone's width; in a wide window that would leave them strangers.
+    val dots = if (spread) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = dots) {
         PALETTES.forEach { name ->
             val on = env.settings.palette == name
             val color = Color(paletteAccent(name))
@@ -194,11 +203,12 @@ private fun Swatches(env: Env) {
 
 /** System, light or dark, as one control: the highlight slides to the chosen one. */
 @Composable
-private fun Modes(env: Env) {
+private fun Modes(env: Env, titled: Boolean) {
     val c = colors
     val modes = listOf("system", "light", "dark")
     val at by animateFloatAsState(modes.indexOf(env.settings.mode).coerceAtLeast(0).toFloat(), motion(260, Arrive))
-    Txt(env.t["mode_title"], font(14, 700, c.tx))
+    // A wide window has said it twice already, in the list and over the card.
+    if (titled) Txt(env.t["mode_title"], font(14, 700, c.tx))
     Row(
         Modifier
             .fillMaxWidth()
@@ -381,6 +391,59 @@ private fun DesktopSettings(env: Env, options: DesktopOptions) {
     }
 }
 
+/** One of the parts of the settings, in the list down the side of a wide window. */
+@Composable
+private fun Category(title: String, on: Boolean, onClick: () -> Unit) {
+    val c = colors
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .tap(role = Role.Tab, feedback = PressFeedback.Row, onClick = onClick)
+            .background(if (on) c.chip else Color.Transparent, RoundedCornerShape(12.dp))
+            .semantics { selected = on }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Txt(title, font(15, if (on) 800 else 700, if (on) c.ghost else c.tx))
+    }
+}
+
+/** The desktop app's keys, which nothing else would tell of. */
+@Composable
+private fun Shortcuts(env: Env, pages: Int) {
+    val t = env.t
+    val key = env.keys("")
+    Titled(t["keys_title"]) {
+        Group {
+            listOf(
+                t["key_pages"] to "${key}1 – $key$pages",
+                t["key_new"] to "${key}N",
+                t["search_ph"] to "${key}F",
+                t["tab_settings"] to "$key,",
+                t["refresh"] to if (env.graph.platform.name == "macOS") "⌘R" else "F5",
+                t["key_back"] to "Esc",
+                t["key_window"] to "${key}W",
+                t["tray_quit"] to "${key}Q",
+            ).forEach { (what, keys) ->
+                Row(
+                    Modifier.fillMaxWidth().background(colors.card).padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Txt(what, font(14, 700, colors.tx), Modifier.weight(1f))
+                    Txt(
+                        keys,
+                        font(13, 800, colors.sub),
+                        Modifier.border(1.dp, colors.bd, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val t = env.t
@@ -471,17 +534,21 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         }
     }
 
-    Screen(tabs = true, banner = banner) {
-        H1(t["settings_title"])
+    @Composable
+    fun Appearance() {
         Group {
             Part {
                 Txt(t["language"], font(14, 700, colors.tx))
                 Select(Language.entries.map { it.code to it.label }, env.settings.lang, vm::chooseLanguage)
             }
-            Part { Modes(env) }
-            Part { Swatches(env) }
+            val narrow = !windowClass().wide
+            Part { Modes(env, titled = narrow) }
+            Part { Swatches(env, spread = narrow) }
         }
+    }
 
+    @Composable
+    fun GroupSettings() {
         Titled(t["pair_section"]) {
             Group {
                 if (owner) {
@@ -498,10 +565,15 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 Action(t["leave_group"], { leaving = true }, color = colors.dn)
             }
         }
+    }
 
+    @Composable
+    fun Hearing() {
         if (desktop == null) NotificationSettings(env) else DesktopSettings(env, desktop)
-        LinkSettings(env)
+    }
 
+    @Composable
+    fun Account() {
         Titled(t["account_section"]) {
             Group {
                 Action(t["logout"], {
@@ -524,7 +596,62 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Link(t["terms_title"], { env.graph.platform.openUrl("https://goodpuppy.app/terms") })
             Link(t["privacy_title"], { env.graph.platform.openUrl("https://goodpuppy.app/privacy") })
         }
-        Txt("GoodPuppy $APP_VERSION", font(13, 600, colors.sub), Modifier.align(Alignment.CenterHorizontally))
+        Txt(
+            "GoodPuppy $APP_VERSION",
+            font(13, 600, colors.sub).copy(textAlign = TextAlign.Center),
+            Modifier.fillMaxWidth(),
+        )
+    }
+
+    val scroll = rememberScrollState()
+    if (windowClass().wide) {
+        val parts = buildList<kotlin.Pair<String, @Composable () -> Unit>> {
+            add(t["mode_title"] to { Titled(t["mode_title"]) { Appearance() } })
+            add(t["pair_section"] to { GroupSettings() })
+            add(t["notif_section"] to { Hearing() })
+            if (desktop != null) add(t["keys_title"] to { Shortcuts(env, mainTabs(data.state.members.size).size) })
+            // Last: it ends with the version, which closes the page where the parts are all in one column.
+            add(
+                t["account_section"] to {
+                    // Not under the notifications, where nobody would look for it.
+                    LinkSettings(env)
+                    Account()
+                },
+            )
+        }
+        var chosen by rememberSaveable { mutableIntStateOf(0) }
+        Pane(t["settings_title"], width = 880.dp, banner = banner, scroll = scroll) {
+            BoxWithConstraints {
+                if (maxWidth >= 600.dp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Column(Modifier.width(200.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            parts.forEachIndexed { index, (title, _) ->
+                                Category(title, index == chosen) { chosen = index }
+                            }
+                        }
+                        // Down by as much as puts the part's heading level with the first category.
+                        Column(
+                            Modifier.weight(1f).padding(top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            parts.getOrNull(chosen)?.second?.invoke()
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { parts.forEach { it.second() } }
+                }
+            }
+        }
+    } else {
+        Screen(tabs = true, banner = banner, scroll = scroll) {
+            H1(t["settings_title"])
+            Appearance()
+            GroupSettings()
+            Hearing()
+            LinkSettings(env)
+            if (desktop != null) Shortcuts(env, mainTabs(data.state.members.size).size)
+            Account()
+        }
     }
 
     Sheet(naming && owner, t["names_title"], { naming = false }) {
@@ -536,6 +663,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                     maxLength = 20,
                     label = t["currency_label"],
                     onImeAction = enterNames,
+                    autoFocus = true,
                 )
                 Hint(t["currency_hint"])
             }
@@ -573,9 +701,15 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             P(t["delete_hint"])
             Field(t["password"]) {
-                Input(password, {
-                    password = it
-                }, password = true, imeAction = ImeAction.Done, onImeAction = ::deleteAccount, label = t["password"])
+                Input(
+                    password,
+                    { password = it },
+                    password = true,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::deleteAccount,
+                    label = t["password"],
+                    autoFocus = true,
+                )
             }
             Btn(t["delete_confirm"], ::deleteAccount, Modifier.fillMaxWidth(), enabled = !busy)
         }

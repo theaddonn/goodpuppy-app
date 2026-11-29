@@ -13,6 +13,7 @@ import java.awt.Rectangle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ShellTest {
@@ -68,6 +69,17 @@ class ShellTest {
     }
 
     @Test
+    fun `page keys do nothing where there is no navigation`() {
+        val shell = shell()
+        val before = vm.route
+        shell.carryOut(Shortcut.PAGE_2)
+        shell.carryOut(Shortcut.SETTINGS)
+        shell.carryOut(Shortcut.NEW)
+        assertEquals(before, vm.route)
+        assertNull(vm.command)
+    }
+
+    @Test
     fun `only a plain background launch wants no window`() {
         assertTrue(wantsWindow(emptyList()))
         assertFalse(wantsWindow(listOf(BACKGROUND)))
@@ -80,9 +92,10 @@ class WindowMemoryTest {
     private val screens = listOf(Rectangle(0, 0, 1920, 1040), Rectangle(-1280, 0, 1280, 1024))
 
     @Test
-    fun `starts shaped like a phone, and no taller than the screen`() {
-        assertEquals(Bounds(440, 820), restoreBounds(null, screens))
-        assertEquals(Bounds(440, 720), restoreBounds("nonsense", listOf(Rectangle(0, 0, 1280, 720))))
+    fun `starts wide, and no bigger than the screen`() {
+        assertEquals(Bounds(1180, 780), restoreBounds(null, screens))
+        assertEquals(Bounds(1024, 720), restoreBounds("nonsense", listOf(Rectangle(0, 0, 1024, 720))))
+        assertEquals(Bounds(MIN_WIDTH, MIN_HEIGHT), restoreBounds(null, listOf(Rectangle(0, 0, 320, 480))))
     }
 
     @Test

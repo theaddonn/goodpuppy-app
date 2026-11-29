@@ -27,6 +27,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -40,21 +42,28 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -206,34 +215,54 @@ fun Modifier.popIn(from: Float = 0.9f, bounce: Boolean = false): Modifier {
     }
 }
 
-// ---- touch ----
+// ---- touch, pointer and keyboard ----
 
 /**
  * What answers a finger: the thing shrinks to [shrink] of its size, or is washed over with [wash]. A tap
- * shorter than the animation still plays all of it. Put the clickable before the background, so that
- * the background moves too.
+ * shorter than the animation still plays all of it. A desktop's pointer shades it, and the keyboard's
+ * focus rings it, both following its [corner]. Put the clickable before the background, so that the
+ * background moves too.
  */
-data class PressFeedback(private val shrink: Float = 1f, private val wash: Color = Color.Unspecified) :
-    IndicationNodeFactory {
+data class PressFeedback(
+    private val shrink: Float = 1f,
+    private val wash: Color = Color.Unspecified,
+    private val corner: Dp = 28.dp,
+    /** The ring goes within the edge, for rows that have their neighbours right against them. */
+    private val inside: Boolean = false,
+) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        PressNode(interactionSource, shrink, wash)
+        PressNode(interactionSource, shrink, wash, corner, inside)
 
     companion object {
         /** Buttons and links. */
         val Button = PressFeedback(0.95f)
 
         /** Something wide, where the same shrinking would travel further. */
-        val Card = PressFeedback(0.97f)
+        val Card = PressFeedback(0.97f, corner = 20.dp)
 
         /** Icons and other small things. */
-        val Icon = PressFeedback(0.86f)
+        val Icon = PressFeedback(0.86f, corner = 999.dp)
+
+        /** A row of a menu or a list: shaded, never moved. */
+        val Row = PressFeedback(corner = 12.dp, inside = true)
     }
 }
 
-private class PressNode(private val source: InteractionSource, private val shrink: Float, private val wash: Color) :
-    Modifier.Node(),
-    DrawModifierNode {
+/** Half-way between light and dark, so that it shows on both. */
+private val HOVER = Color(0x1C808080)
+
+private class PressNode(
+    private val source: InteractionSource,
+    private val shrink: Float,
+    private val wash: Color,
+    private val corner: Dp,
+    private val inside: Boolean,
+) : Modifier.Node(),
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
     private val depth = Animatable(0f)
+    private var hovered by mutableStateOf(false)
+    private var focused by mutableStateOf(false)
 
     override fun onAttach() {
         coroutineScope.launch {
@@ -248,16 +277,42 @@ private class PressNode(private val source: InteractionSource, private val shrin
                     }
 
                     is PressInteraction.Cancel -> launch { depth.animateTo(0f, tween(120)) }
+
+                    is HoverInteraction.Enter -> hovered = true
+
+                    is HoverInteraction.Exit -> hovered = false
+
+                    is FocusInteraction.Focus -> focused = true
+
+                    is FocusInteraction.Unfocus -> focused = false
                 }
             }
         }
     }
 
     override fun ContentDrawScope.draw() {
-        val pressed = depth.value
-        if (pressed == 0f) return drawContent()
-        scale(1f - (1f - shrink) * pressed) { this@draw.drawContent() }
-        if (wash.isSpecified) drawRect(wash, alpha = pressed)
+        val pressed = if (currentValueOf(LocalMotion)) depth.value else 0f
+        if (pressed == 0f) {
+            drawContent()
+        } else {
+            scale(1f - (1f - shrink) * pressed) { this@draw.drawContent() }
+            if (wash.isSpecified) drawRect(wash, alpha = pressed)
+        }
+        val round = corner.toPx().coerceAtMost(size.minDimension / 2)
+        // A finger leaves a hover behind wherever it last was.
+        if (hovered && currentValueOf(LocalDesktop)) drawRoundRect(HOVER, cornerRadius = CornerRadius(round))
+        if (focused && KeyboardNav.active) {
+            val line = 2.dp.toPx()
+            // Outside, with a gap, where there is an outside to draw on.
+            val out = if (inside) -line / 2 else line * 1.5f
+            drawRoundRect(
+                currentValueOf(LocalPalette).ghost,
+                topLeft = Offset(-out, -out),
+                size = Size(size.width + out * 2, size.height + out * 2),
+                cornerRadius = CornerRadius((round + out).coerceAtLeast(0f)),
+                style = Stroke(line),
+            )
+        }
     }
 }
 

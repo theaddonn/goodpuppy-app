@@ -12,7 +12,8 @@
   7 days. iOS checks for news only when it chooses to, so notifications can be hours late.
 
 Desktop installers come with releases after 1.0.0. They are not signed, and notifications arrive only while the
-app is running.
+app is running. On a computer the app has a sidebar, pages in columns and
+[keyboard shortcuts](CONTRIBUTING.md#desktop).
 
 - **Linux (x64):** the `.deb` on Debian 13, Ubuntu 24.04 or newer; elsewhere unpack the `.tar.gz` and run
   `GoodPuppy/bin/GoodPuppy`.

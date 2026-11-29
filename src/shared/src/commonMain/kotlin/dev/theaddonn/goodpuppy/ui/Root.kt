@@ -14,19 +14,26 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -158,14 +165,28 @@ private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>, 
         LocalLaunch provides welcome?.state,
         LocalTextSelectionColors provides TextSelectionColors(palette.ac, palette.ac.copy(alpha = 0.35f)),
     ) {
-        AppBackHandler(enabled = vm.canGoBack, onBack = vm::back)
+        // A phone's back leaves a tab for the first one. Escape must not throw a desktop's user there.
+        val back = if (vm.graph.platform.desktop != null) vm.pageBehind else vm.canGoBack
+        AppBackHandler(enabled = back, onBack = vm::back)
         Box(Modifier.fillMaxSize().background(palette.bg).imePadding()) {
             // Composed underneath, so that it is all there when the animation gets out of the way.
             Box(Modifier.inert(welcome != null && !welcome.state.open)) { Pages(env) }
-            val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
+            // Keeps what scrolls from showing under the status bar. Beside a column of tabs the pages keep
+            // clear of it themselves, and the column reaches up under it in its own colour.
+            if (!(vm.route is Route.Main && windowClass().wide)) {
+                val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
+            }
+            if (sheet.value?.open == true) {
+                DisposableEffect(vm) {
+                    vm.modals++
+                    onDispose { vm.modals-- }
+                }
+            }
             sheet.value?.let { spec ->
-                key(spec) { SheetLayer(spec, onGone = { if (sheet.value === spec) sheet.value = null }) }
+                key(spec) {
+                    SheetLayer(spec, env.t["close"], onGone = { if (sheet.value === spec) sheet.value = null })
+                }
             }
             if (welcome != null) {
                 LaunchOverlay(
@@ -235,11 +256,17 @@ private fun Page(shown: Env, route: Route) {
 private fun BoxScope.Toast(message: String) {
     val shown = latest(message.ifEmpty { null })
     val moving = LocalMotion.current
+    // In a wide window there is no tab bar to stay above, and a corner is out of the way.
+    val wide = windowClass().wide
     AnimatedVisibility(
         visible = message.isNotEmpty(),
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp + navBottom()),
+            .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
+            )
+            .padding(start = 16.dp, end = 24.dp.takeIf { wide } ?: 16.dp)
+            .padding(bottom = (if (wide) 24.dp else 96.dp) + navBottom()),
         enter = if (moving) {
             fadeIn(tween(180)) + slideInVertically(tween(320, easing = Arrive)) { it }
         } else {
@@ -253,10 +280,10 @@ private fun BoxScope.Toast(message: String) {
     ) {
         Txt(
             shown.orEmpty(),
-            font(16, 700, colors.bg).copy(textAlign = TextAlign.Center),
+            font(16, 700, colors.bg).copy(textAlign = if (wide) TextAlign.Start else TextAlign.Center),
             Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
+                .widthIn(max = if (wide) 360.dp else 440.dp)
+                .then(if (wide) Modifier else Modifier.fillMaxWidth())
                 .background(colors.tx, RoundedCornerShape(16.dp))
                 .padding(horizontal = 18.dp, vertical = 14.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

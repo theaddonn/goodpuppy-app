@@ -2,10 +2,21 @@ package dev.theaddonn.goodpuppy.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +34,7 @@ import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.Banner
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Collapse
+import dev.theaddonn.goodpuppy.ui.Command
 import dev.theaddonn.goodpuppy.ui.Direction
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.HomeSkeleton
@@ -33,9 +45,11 @@ import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Tab
 import dev.theaddonn.goodpuppy.ui.TabBar
+import dev.theaddonn.goodpuppy.ui.WindowClass
 import dev.theaddonn.goodpuppy.ui.inert
 import dev.theaddonn.goodpuppy.ui.latest
 import dev.theaddonn.goodpuppy.ui.pageTransition
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -77,7 +91,7 @@ fun dayLabel(
 fun entryTitle(entry: LedgerEntry, t: Strings): String =
     if (entry.type == "manual") entry.reason else t["redeem"] + ": " + entry.reason.removePrefix("Canje: ")
 
-/** The signed-in part of the app: one page per tab, and the tab bar. */
+/** The signed-in part of the app: one page per tab, and the way between them that the window has room for. */
 @Composable
 fun MainScreen(env: Env, tab: String) {
     val t = env.t
@@ -120,14 +134,29 @@ fun MainScreen(env: Env, tab: String) {
         return
     }
 
-    val tabs = buildList {
-        add(Tab("home", t["tab_home"]))
-        add(Tab("ledger", t["tab_ledger"]))
-        add(Tab("shop", t["tab_shop"]))
-        if (data.state.members.size > 2) add(Tab("puppies", t["tab_puppies"]))
-        add(Tab("settings", t["tab_settings"]))
+    // What waits for an Owner's answer is counted on the way to it.
+    val tabs = mainTabs(data.state.members.size).map {
+        Tab(it, t["tab_$it"], badge = if (it == "home" && data.isOwner) data.state.pending else 0)
     }
     val current = tab.takeIf { id -> tabs.any { it.id == id } } ?: "home"
+    val points = rememberPointsForm()
+    val filter = rememberLedgerFilter()
+
+    // The shop and the ledger see to their own keys, once they are there.
+    PageEffect(vm.command, current) {
+        when (vm.command) {
+            Command.NEW -> if (current != "shop" || !data.isOwner) {
+                vm.command = null
+                val puppy = points.likely(data)
+                // An entry being written keeps its puppy when it is asked for again.
+                if (!points.open && data.isOwner && data.isActive && puppy != null) points.open(puppy)
+            }
+
+            Command.SEARCH -> if (current != "ledger") vm.selectTab("ledger")
+
+            null -> {}
+        }
+    }
 
     // Still shows what it said while it closes.
     val old = latest(env.outdated)
@@ -147,29 +176,59 @@ fun MainScreen(env: Env, tab: String) {
     val moving = LocalMotion.current
     val shift = with(LocalDensity.current) { 20.dp.roundToPx() }
     val order = tabs.map { it.id }
-    Box(Modifier.fillMaxSize()) {
-        AnimatedContent(
-            targetState = current,
-            modifier = Modifier.fillMaxSize(),
-            // Towards the side the new tab is on, and quicker than a change of page.
-            transitionSpec = {
-                val right = order.indexOf(targetState) > order.indexOf(initialState)
-                pageTransition(if (right) Direction.FORWARD else Direction.BACK, shift, moving, millis = 220)
-            },
-        ) { shown ->
-            Box(Modifier.fillMaxSize().inert(shown != current)) {
-                when (shown) {
-                    "ledger" -> LedgerTab(env, data, banner)
-                    "shop" -> ShopTab(env, data, banner)
-                    "puppies" -> PuppiesTab(env, data, banner)
-                    "settings" -> SettingsTab(env, data, banner)
-                    else -> HomeTab(env, data, banner)
+    val window = windowClass()
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    // Under a phone's notch and side buttons when it is on its side; the left is the sidebar's to keep off.
+    val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(if (window.wide) WindowInsetsSides.Right else WindowInsetsSides.Horizontal)
+    Row(Modifier.fillMaxSize()) {
+        when (window) {
+            WindowClass.EXPANDED -> Sidebar(env, data, tabs, current, filter, points)
+            WindowClass.MEDIUM -> NavRail(env, tabs, current)
+            WindowClass.COMPACT -> {}
+        }
+        Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sides)) {
+            AnimatedContent(
+                targetState = current,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    // Towards the side the new tab is on. Beside a column of tabs there is no side.
+                    val right = order.indexOf(targetState) > order.indexOf(initialState)
+                    val way = if (window.wide) {
+                        Direction.FADE
+                    } else if (right) {
+                        Direction.FORWARD
+                    } else {
+                        Direction.BACK
+                    }
+                    // Quicker than a change of page.
+                    pageTransition(way, shift, moving, millis = 220)
+                },
+            ) { shown ->
+                Box(Modifier.fillMaxSize().inert(shown != current)) {
+                    when (shown) {
+                        "ledger" -> LedgerTab(env, data, banner, filter, points)
+                        "shop" -> ShopTab(env, data, banner)
+                        "puppies" -> PuppiesTab(env, data, banner, points)
+                        "settings" -> SettingsTab(env, data, banner)
+                        else -> HomeTab(env, data, banner, points)
+                    }
                 }
             }
+            // A keyboard would carry the tabs up with it, over what is being typed into.
+            if (window == WindowClass.COMPACT && !typing) {
+                TabBar(tabs, current, vm::selectTab, Modifier.align(Alignment.BottomCenter))
+            }
         }
-        TabBar(tabs, current, vm::selectTab, Modifier.align(Alignment.BottomCenter))
     }
+    PointsSheet(env, data, points)
 }
+
+/** The tabs in the order they are shown, which is the one the number keys go by. */
+fun mainTabs(members: Int): List<String> =
+    listOfNotNull("home", "ledger", "shop", "puppies".takeIf { members > 2 }, "settings")
 
 /** True when this user runs the group (as opposed to collecting points in it). */
 val ServerData.isOwner get() = state.role == "owner"

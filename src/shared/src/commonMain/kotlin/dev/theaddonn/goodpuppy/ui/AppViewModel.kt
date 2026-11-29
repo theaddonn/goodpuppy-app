@@ -1,6 +1,7 @@
 package dev.theaddonn.goodpuppy.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,7 +73,10 @@ class AppViewModel(
 ) : ViewModel() {
     private val stack = mutableStateListOf<Route>(Route.Splash)
     val route: Route get() = stack.last()
-    val canGoBack: Boolean get() = stack.size > 1 || route.let { it is Route.Main && it.tab != "home" }
+    val canGoBack: Boolean get() = pageBehind || route.let { it is Route.Main && it.tab != "home" }
+
+    /** Whether there is a page under this one, which a tab other than the first doesn't count as. */
+    val pageBehind: Boolean get() = stack.size > 1
 
     /** How the last change of page should move. */
     var direction = Direction.FADE
@@ -237,7 +241,18 @@ class AppViewModel(
         request(onError = {}) { graph.api.updateLang(session.user.id, lang) }
     }
 
+    // ---- keys ----
+
+    /** Asked for by a desktop's keys, until the page that can do it has. */
+    var command by mutableStateOf<Command?>(null)
+
+    /** Sheets and questions on screen. The keys that get about wait until there are none. */
+    var modals by mutableIntStateOf(0)
+
     private companion object {
         const val KEY_PROGRESS = "progress"
     }
 }
+
+/** [NEW] is a new reward in the shop and a new ledger entry elsewhere; [SEARCH] searches the ledger. */
+enum class Command { NEW, SEARCH }

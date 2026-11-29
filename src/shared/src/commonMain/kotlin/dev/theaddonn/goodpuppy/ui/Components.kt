@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -75,10 +78,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,8 +104,8 @@ private fun Modifier.hand(enabled: Boolean = true): Modifier =
     if (enabled && LocalDesktop.current) pointerHoverIcon(PointerIcon.Hand) else this
 
 /**
- * Like a web button: no ripple, no highlight. It answers a finger with [feedback] instead, which has to
- * come before whatever draws the button.
+ * Like a web button: no ripple, no highlight. It answers a finger, a pointer and the keyboard with
+ * [feedback] instead, which has to come before whatever draws the button.
  */
 @Composable
 fun Modifier.tap(
@@ -108,13 +113,27 @@ fun Modifier.tap(
     role: Role = Role.Button,
     feedback: PressFeedback? = PressFeedback.Button,
     onClick: () -> Unit,
-): Modifier = hand(enabled).clickable(
+): Modifier = hand(enabled).returnable().clickable(
     interactionSource = remember { MutableInteractionSource() },
-    indication = feedback.takeIf { LocalMotion.current },
+    indication = feedback,
     enabled = enabled,
     role = role,
     onClick = onClick,
 )
+
+/** Notes when it has the focus, for [Focused]. */
+@Composable
+private fun Modifier.returnable(): Modifier {
+    if (!LocalDesktop.current) return this
+    val requester = remember { FocusRequester() }
+    return focusRequester(requester).onFocusChanged {
+        if (it.isFocused) {
+            Focused.item = requester
+        } else if (Focused.item === requester) {
+            Focused.item = null
+        }
+    }
+}
 
 @Composable
 fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
@@ -241,6 +260,29 @@ private fun Modifier.focusRing(shown: Float, color: Color, radius: Dp): Modifier
     }
 }
 
+/**
+ * [value] as a text field wants it, with the caret after what is there already: a field that takes the focus
+ * by itself would otherwise be typed into from its start.
+ */
+@Composable
+internal fun rememberTyped(
+    value: String,
+    onChange: (String) -> Unit,
+): kotlin.Pair<TextFieldValue, (TextFieldValue) -> Unit> {
+    var held by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = held.copy(text = value)
+    SideEffect {
+        if (shown.selection != held.selection || shown.composition != held.composition) held = shown
+    }
+    var last by remember(value) { mutableStateOf(value) }
+    return shown to { next ->
+        held = next
+        val changed = next.text != last
+        last = next.text
+        if (changed) onChange(next.text)
+    }
+}
+
 @Composable
 fun Input(
     value: String,
@@ -254,22 +296,30 @@ fun Input(
     imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Default,
     onImeAction: () -> Unit = {},
     label: String? = null,
+    /** On a desktop, where the first field of a form is ready to be typed into. */
+    autoFocus: Boolean = false,
 ) {
     val c = colors
     var focused by remember { mutableStateOf(false) }
     val ring = amount(focused, 150)
     val shape = RoundedCornerShape(16.dp)
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    // On a phone it would bring up a keyboard over half the form.
+    val wanted = autoFocus && LocalDesktop.current
+    LaunchedEffect(Unit) { if (wanted) requester.requestFocus() }
     // iOS has no back button to put the keyboard away, so the return key has to do it.
     val done = {
         focus.clearFocus()
         onImeAction()
     }
+    val (typed, onTyped) = rememberTyped(value, onValueChange)
     BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(maxLength)) },
+        value = typed,
+        onValueChange = { onTyped(if (it.text.length > maxLength) it.copy(text = it.text.take(maxLength)) else it) },
         modifier = modifier
             .fillMaxWidth()
+            .focusRequester(requester)
             .onFocusChanged { focused = it.isFocused }
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
         textStyle = font(16, 600, c.tx),
@@ -372,6 +422,7 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                 LaunchedEffect(Unit) { unroll.animateTo(1f, tween(180, easing = Arrive)) }
                 Column(
                     Modifier
+                        .trackPointer()
                         .width(with(density) { width.toDp() })
                         .graphicsLayer {
                             transformOrigin = TransformOrigin(0.5f, if (above) 1f else 0f)
@@ -393,7 +444,7 @@ fun Select(options: List<kotlin.Pair<String, String>>, selected: String, onSelec
                             Modifier
                                 .fillMaxWidth()
                                 .height(OPTION_HEIGHT)
-                                .tap(feedback = PressFeedback.Card) {
+                                .tap(feedback = PressFeedback.Row) {
                                     onSelect(id)
                                     open = false
                                 }
@@ -428,10 +479,11 @@ fun Choice(
     Box(
         modifier
             .hand()
+            .returnable()
             .selectable(
                 selected = on,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = PressFeedback.Card.takeIf { LocalMotion.current },
+                indication = PressFeedback.Card,
                 role = Role.RadioButton,
                 onClick = onClick,
             )
@@ -624,10 +676,11 @@ fun EmptySlot() {
 fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -> Unit) {
     val c = colors
     Row(
-        Modifier.hand().toggleable(
+        Modifier.hand().returnable().toggleable(
             value = checked,
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            // Only shaded and ringed: the box itself is the answer to a finger.
+            indication = PressFeedback(corner = 8.dp),
             role = Role.Checkbox,
             onValueChange = onChange,
         ),

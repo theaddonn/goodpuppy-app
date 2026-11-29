@@ -11,12 +11,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -60,7 +70,81 @@ fun HomeSkeleton(label: String) {
     @Composable
     fun Line(width: Dp, height: Dp = 14.dp) = Block(Modifier.size(width, height), RoundedCornerShape(height / 2))
 
+    val window = windowClass()
     Box(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = label }) {
+        if (window.wide) {
+            val full = window == WindowClass.EXPANDED
+            Row(Modifier.fillMaxSize()) {
+                // The navigation's place.
+                val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+                Column(
+                    Modifier
+                        .fillMaxHeight()
+                        .background(card)
+                        .windowInsetsPadding(sides.only(WindowInsetsSides.Left + WindowInsetsSides.Bottom))
+                        .padding(top = statusTop())
+                        .width(if (full) SIDEBAR else RAIL),
+                    horizontalAlignment = if (full) Alignment.Start else Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.height(headerHeight()).padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Block(Modifier.size(40.dp), CircleShape)
+                    }
+                    Column(
+                        Modifier.padding(horizontal = if (full) 24.dp else 0.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (full) 26.dp else 32.dp),
+                    ) {
+                        repeat(3) {
+                            if (full) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Block(Modifier.size(22.dp), CircleShape)
+                                    Line(90.dp)
+                                }
+                            } else {
+                                Block(Modifier.size(56.dp, 30.dp), RoundedCornerShape(15.dp))
+                            }
+                        }
+                    }
+                    // Who is signed in, or on a rail the settings.
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.padding(horizontal = if (full) 18.dp else 0.dp, vertical = 14.dp)) {
+                        Block(Modifier.size(40.dp), CircleShape)
+                    }
+                }
+                // The page's, laid out as HomeWide is.
+                val inner = Modifier.widthIn(max = 1184.dp).fillMaxWidth().padding(horizontal = 32.dp)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sides.only(WindowInsetsSides.Right)),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(top = statusTop()).height(headerHeight()).ruledBelow(),
+                    ) {
+                        Row(inner.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                            Line(180.dp, 22.dp)
+                        }
+                    }
+                    Row(inner.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            Line(120.dp, 17.dp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                repeat(2) { Block(Modifier.weight(1f).height(168.dp)) }
+                            }
+                            Line(60.dp, 17.dp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                repeat(3) { Block(Modifier.weight(1f).height(96.dp)) }
+                            }
+                        }
+                        Block(Modifier.weight(1f).height(360.dp))
+                    }
+                }
+            }
+            return@Box
+        }
         Screen(tabs = true) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Line(150.dp, 24.dp) }

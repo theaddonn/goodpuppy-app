@@ -1,6 +1,8 @@
 package dev.theaddonn.goodpuppy.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 
@@ -17,6 +19,10 @@ expect fun SystemBars(dark: Boolean, followsSystem: Boolean)
 /** False when the user asked the system to reduce motion. */
 @Composable
 expect fun rememberAnimationsEnabled(): Boolean
+
+/** A desktop's scrollbar for what [state] scrolls. Phones show their own while a finger scrolls. */
+@Composable
+expect fun Scrollbar(state: ScrollState, modifier: Modifier)
 
 /**
  * Returns a function that asks for permission to notify. [onResult] gets false when the system

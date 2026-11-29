@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,9 +25,14 @@ fun Confirm(
     confirm: String = env.t["ok"],
     onConfirm: () -> Unit,
 ) {
+    DisposableEffect(env.vm) {
+        env.vm.modals++
+        onDispose { env.vm.modals-- }
+    }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
+                .trackPointer()
                 .widthIn(max = 400.dp)
                 .fillMaxWidth()
                 .popIn(0.92f)

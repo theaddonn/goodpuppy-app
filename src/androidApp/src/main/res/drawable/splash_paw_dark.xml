@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paw the launch animation takes over (SPLASH_PAW in Launch.kt); on the dark one. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path android:fillColor="#FFF1E8" android:pathData="M110.0,167.8a34.0,27.2 0 1,0 68.0,0a34.0,27.2 0 1,0 -68.0,0z" />
+    <path android:fillColor="#FFF1E8" android:pathData="M89.6,137.2a13.6,13.6 0 1,0 27.2,0a13.6,13.6 0 1,0 -27.2,0z" />
+    <path android:fillColor="#FFF1E8" android:pathData="M113.4,110.0a13.6,13.6 0 1,0 27.2,0a13.6,13.6 0 1,0 -27.2,0z" />
+    <path android:fillColor="#FFF1E8" android:pathData="M147.4,110.0a13.6,13.6 0 1,0 27.2,0a13.6,13.6 0 1,0 -27.2,0z" />
+    <path android:fillColor="#FFF1E8" android:pathData="M171.2,137.2a13.6,13.6 0 1,0 27.2,0a13.6,13.6 0 1,0 -27.2,0z" />
+</vector>

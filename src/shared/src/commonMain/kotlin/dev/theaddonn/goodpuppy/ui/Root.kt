@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -92,7 +93,7 @@ class Env(
 }
 
 @Composable
-fun Root(vm: AppViewModel) {
+fun Root(vm: AppViewModel, splash: SystemSplash = SystemSplash()) {
     val settings by vm.graph.prefs.settings.collectAsStateWithLifecycle()
     val session by vm.graph.prefs.session.collectAsStateWithLifecycle()
     val data by vm.graph.engine.data.collectAsStateWithLifecycle()
@@ -121,35 +122,64 @@ fun Root(vm: AppViewModel) {
     }
 
     SayWhenItChanges(vm)
-    AskForNotifications(env, active = session != null && (route is Route.Main || route is Route.Invite))
 
     val moving = rememberAnimationsEnabled()
+    val launch = remember(vm) { LaunchState() }
+    // Only from the splash screen: a window recreated half-way through goes straight to its page.
+    val fromSplash = remember(vm) { vm.route == Route.Splash }
+    // Not for someone who asked for less motion.
+    val launching = vm.launching && fromSplash && moving
+    LaunchedEffect(moving) { if (!moving) vm.launched() }
+    val splashDark = splash.dark ?: isSystemInDarkTheme()
+    AskForNotifications(env, active = !launching && session != null && (route is Route.Main || route is Route.Invite))
+
     CompositionLocalProvider(LocalMotion provides moving) {
         val palette = fading(target)
         // The icons change over when the page under them does, not before.
-        SystemBars(dark = palette.bg.luminance() < 0.4f, followsSystem = settings.mode == "system")
-        Themed(env, palette, sheet)
+        val behind = if (launching && !launch.themed) splashDark else palette.bg.luminance() < 0.4f
+        SystemBars(dark = behind, followsSystem = settings.mode == "system")
+        // The badge is the user's own avatar colour where that is already known, so it arrives unchanged.
+        val badge = session?.user?.takeIf { settings.langChosen }?.let { avatarDisc(it.avatarKey) } ?: target.pk
+        val welcome = Welcome(launch, palette("rosa", splashDark), splash.paw, badge).takeIf { launching }
+        Themed(env, palette, sheet, welcome)
     }
 }
 
+/** A launch animation that is still running. */
+private class Welcome(val state: LaunchState, val splash: Palette, val systemPaw: Boolean, val badge: Color)
+
 @Composable
-private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>) {
+private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>, welcome: Welcome?) {
     val vm = env.vm
     CompositionLocalProvider(
         LocalPalette provides palette,
         LocalDesktop provides (vm.graph.platform.desktop != null),
         LocalSheetHost provides sheet,
+        LocalLaunch provides welcome?.state,
         LocalTextSelectionColors provides TextSelectionColors(palette.ac, palette.ac.copy(alpha = 0.35f)),
     ) {
         AppBackHandler(enabled = vm.canGoBack, onBack = vm::back)
         Box(Modifier.fillMaxSize().background(palette.bg).imePadding()) {
-            Pages(env)
+            // Composed underneath, so that it is all there when the animation gets out of the way.
+            Box(Modifier.inert(welcome != null && !welcome.state.open)) { Pages(env) }
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
             sheet.value?.let { spec ->
                 key(spec) { SheetLayer(spec, onGone = { if (sheet.value === spec) sheet.value = null }) }
             }
-            Toast(vm.toast)
+            if (welcome != null) {
+                LaunchOverlay(
+                    welcome.state,
+                    splash = welcome.splash,
+                    systemPaw = welcome.systemPaw,
+                    disc = welcome.badge,
+                    label = env.t["loading"],
+                    ready = { vm.route != Route.Splash || welcome.state.stuck },
+                    onDone = vm::launched,
+                )
+            }
+            // Not over the welcome: it says its piece once the page is there.
+            Toast(if (welcome == null) vm.toast else "")
         }
     }
 }
@@ -161,7 +191,8 @@ private val Route.page: Any get() = if (this is Route.Main) "main" else this
 @Composable
 private fun Pages(env: Env) {
     val vm = env.vm
-    val moving = LocalMotion.current
+    // Behind the launch animation a page is simply there, so that its paw is where it will stay.
+    val moving = LocalMotion.current && LocalLaunch.current == null
     val shift = with(LocalDensity.current) { 36.dp.roundToPx() }
     val focus = LocalFocusManager.current
     // The keyboard doesn't come along to the next page.

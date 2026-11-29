@@ -44,6 +44,7 @@ import dev.theaddonn.goodpuppy.data.Redemption
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.notify.Event
 import dev.theaddonn.goodpuppy.notify.concerns
+import dev.theaddonn.goodpuppy.ui.AVATAR_PAW
 import dev.theaddonn.goodpuppy.ui.AnimatedItems
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Banner
@@ -68,9 +69,11 @@ import dev.theaddonn.goodpuppy.ui.Select
 import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.avatarDisc
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.tap
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -167,7 +170,8 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             H1(t("hello", "name" to env.user?.name.orEmpty()), Modifier.weight(1f), size = 24)
-            Avatar(env.user?.avatarKey, 48.dp)
+            // Where the launch animation's paw comes to rest.
+            Avatar(env.user?.avatarKey, 48.dp, Modifier.pawLanding(avatarDisc(env.user?.avatarKey), AVATAR_PAW))
         }
 
         // What comes and goes around the balances brings its own space with it.

@@ -75,8 +75,11 @@ jobs:
   ios:
     uses: ./.github/workflows/ios.yml
 
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+
   publish:
-    needs: [android, ios]
+    needs: [android, ios, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -88,6 +91,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: GoodPuppy-unsigned-ipa
+      # The installers of all three systems.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: desktop
 
       - name: Publish the release
         env:
@@ -95,14 +104,35 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           mv GoodPuppy-unsigned.ipa "GoodPuppy-$version-unsigned.ipa"
-          sha256sum "GoodPuppy-$version.apk" "GoodPuppy-$version-unsigned.ipa" > SHA256SUMS
+          # Wherever the upload put them below desktop/: exactly one of each, or mv fails.
+          take() { mv "$(find desktop -name "$1")" "$2"; }
+          take '*.deb' "GoodPuppy-$version-linux-x64.deb"
+          take '*.tar.gz' "GoodPuppy-$version-linux-x64.tar.gz"
+          take '*.msi' "GoodPuppy-$version-windows-x64.msi"
+          take '*.dmg' "GoodPuppy-$version-macos-arm64.dmg"
+          files=("GoodPuppy-$version"*)
+          sha256sum "${files[@]}" > SHA256SUMS
           cat > notes.md <<NOTES
           An unofficial client for goodpuppy.app, not made or endorsed by the site.
 
           - **Android 8+:** install \`GoodPuppy-$version.apk\`.
           - **iOS 15+:** sideload \`GoodPuppy-$version-unsigned.ipa\`, for example with Sideloadly or AltStore.
             iOS decides when the app may check in the background, so notifications can be hours late.
+          - **Linux (x64):** on Debian 13, Ubuntu 24.04 or newer,
+            \`sudo apt install ./GoodPuppy-$version-linux-x64.deb\`. Elsewhere, unpack
+            \`GoodPuppy-$version-linux-x64.tar.gz\` and run \`GoodPuppy/bin/GoodPuppy\`.
+          - **Windows 10 and 11 (x64):** run \`GoodPuppy-$version-windows-x64.msi\`. It installs for your user only.
+          - **macOS (Apple silicon):** open \`GoodPuppy-$version-macos-arm64.dmg\` and drag the app to Applications.
+
+          The desktop installers are not signed, so the system will warn you:
+
+          - Windows SmartScreen says *Windows protected your PC*: choose *More info*, then *Run anyway*.
+          - macOS Gatekeeper says it cannot verify the app: close the message, then choose *Open Anyway* under
+            *System Settings → Privacy & Security*. If it calls the app damaged instead, run
+            \`xattr -dr com.apple.quarantine /Applications/GoodPuppy.app\` in Terminal.
+
+          \`SHA256SUMS\` lists the checksum of every download.
           NOTES
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "GoodPuppy $version" --notes-file notes.md \
-            "GoodPuppy-$version.apk" "GoodPuppy-$version-unsigned.ipa" SHA256SUMS
+            "${files[@]}" SHA256SUMS

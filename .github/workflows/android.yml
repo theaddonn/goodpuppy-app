@@ -60,3 +60,45 @@ jobs:
           path: ci-out
           retention-days: 7
           if-no-files-found: warn
+
+  # The cheap desktop check: Linux only. desktop.yml builds the installers.
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Block the real server
+        run: bash tools/ci/block-real-server.sh
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # A cache of its own: setup-java's key belongs to the job above.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: desktop-check-${{ hashFiles('*.gradle.kts', 'src/*/build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Without these the notification tests skip themselves.
+      - name: Install a D-Bus to test against
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends dbus python3-dbus python3-gi
+
+      - name: Test
+        run: bash tools/ci/test-desktop.sh ci-out
+
+      # Catches what only packaging would: the trimmed runtime and the launcher.
+      - name: Build the app image
+        run: ./gradlew :desktopApp:createDistributable --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: desktop-reports
+          path: ci-out
+          retention-days: 7
+          if-no-files-found: warn

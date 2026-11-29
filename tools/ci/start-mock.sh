@@ -8,8 +8,12 @@ port=${2:-8090}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$(dirname "$log")"
 
+# Windows may only have it as "python".
+python=python3
+"$python" -c "" 2>/dev/null || python=python
+
 # Append mode, so that later steps can add their own markers between the request lines.
-nohup python3 -I -u "$root/tools/mock-server/server.py" --port "$port" >>"$log" 2>&1 </dev/null &
+nohup "$python" -I -X utf8 -u "$root/tools/mock-server/server.py" --port "$port" >>"$log" 2>&1 </dev/null &
 pid=$!
 
 for _ in $(seq 30); do

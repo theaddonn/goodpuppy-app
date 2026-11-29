@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -78,15 +80,21 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
+/** `cursor: pointer`, where there is a mouse. */
+@Composable
+private fun Modifier.hand(enabled: Boolean = true): Modifier =
+    if (enabled && LocalDesktop.current) pointerHoverIcon(PointerIcon.Hand) else this
+
 /** Like a web button: no ripple, no highlight. */
 @Composable
-fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier = clickable(
-    interactionSource = remember { MutableInteractionSource() },
-    indication = null,
-    enabled = enabled,
-    role = role,
-    onClick = onClick,
-)
+fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
+    hand(enabled).clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        enabled = enabled,
+        role = role,
+        onClick = onClick,
+    )
 
 @Composable
 fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
@@ -386,6 +394,7 @@ fun Choice(
             .background(if (on) c.chip else c.card, shape)
             .border(2.dp, if (on) c.ac else c.bd, shape)
             .clip(shape)
+            .hand()
             .selectable(
                 selected = on,
                 interactionSource = remember { MutableInteractionSource() },
@@ -551,7 +560,7 @@ fun EmptySlot() {
 fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -> Unit) {
     val c = colors
     Row(
-        Modifier.toggleable(
+        Modifier.hand().toggleable(
             value = checked,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,

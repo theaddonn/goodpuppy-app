@@ -8,7 +8,7 @@ interface KeyValueStore {
 
 /** What the shared code needs from the operating system. */
 interface Platform {
-    /** "Android" or "iOS". */
+    /** "Android", "iOS", "Linux", "Windows" or "macOS". */
     val name: String
 
     /** Settings and everything else that isn't secret. */
@@ -44,6 +44,26 @@ interface Platform {
     fun linksNeedSetup(): Boolean
 
     fun openLinkSettings()
+
+    /** What only a desktop offers; null on phones. */
+    val desktop: DesktopOptions? get() = null
+}
+
+/** Choices about how the desktop app stays around to notify. */
+interface DesktopOptions {
+    /** False where there is no notification area to keep running in. */
+    val canCloseToTray: Boolean
+
+    /** Closing the window hides it, and notifications keep coming. */
+    var closeToTray: Boolean
+
+    /** False where the app wasn't installed, so there is nothing to start. */
+    val canStartAtLogin: Boolean
+
+    var startAtLogin: Boolean
+
+    /** Whether [Platform.openNotificationSettings] has somewhere to go. */
+    val hasNotificationSettings: Boolean
 }
 
 /** The ids double as Android notification channel ids, so they must stay as they are. */

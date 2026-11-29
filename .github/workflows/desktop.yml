@@ -1,0 +1,93 @@
+name: Desktop
+
+# Builds the installers, each on its own system: by hand, and as part of a release. Every push gets
+# the cheaper Linux check in android.yml instead.
+on:
+  workflow_dispatch:
+  # release.yml builds the installers with this.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            tasks: :desktopApp:packageDeb :desktopApp:packagePortable
+          - name: windows-x64
+            os: windows-2025
+            tasks: :desktopApp:packageMsi
+          - name: macos-arm64
+            os: macos-26
+            tasks: :desktopApp:packageDmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Windows would otherwise check the shell scripts out with CRLF line endings.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - name: Block the real server
+        run: bash tools/ci/block-real-server.sh
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: desktop-${{ matrix.name }}-${{ hashFiles('*.gradle.kts', 'src/*/build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Without these the notification tests skip themselves.
+      - name: Install a D-Bus to test against
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends dbus python3-dbus python3-gi
+
+      - name: Test
+        run: bash tools/ci/test-desktop.sh ci-out
+
+      - name: Build the installer
+        run: ./gradlew ${{ matrix.tasks }} --stacktrace
+
+      # Which system libraries jpackage found decides which distributions can install the package.
+      - name: Show what the .deb needs
+        if: runner.os == 'Linux'
+        run: dpkg-deb --info src/desktopApp/build/compose/binaries/main/deb/*.deb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.name }}
+          path: |
+            src/desktopApp/build/compose/binaries/main/deb/*.deb
+            src/desktopApp/build/compose/binaries/main/portable/*.tar.gz
+            src/desktopApp/build/compose/binaries/main/msi/*.msi
+            src/desktopApp/build/compose/binaries/main/dmg/*.dmg
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: reports-desktop-${{ matrix.name }}
+          path: ci-out
+          retention-days: 7
+          if-no-files-found: ignore

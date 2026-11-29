@@ -52,6 +52,7 @@ class PullState(
     private val trigger: Float,
     private val scope: CoroutineScope,
     private val onRefresh: suspend () -> Unit,
+    private val enabled: Boolean = true,
 ) : NestedScrollConnection {
     var distance by mutableFloatStateOf(0f)
         private set
@@ -72,7 +73,7 @@ class PullState(
         if (available.y > 0f) drag(available.y, source) else Offset.Zero
 
     private fun drag(delta: Float, source: NestedScrollSource): Offset {
-        if (refreshing || source != NestedScrollSource.UserInput) return Offset.Zero
+        if (!enabled || refreshing || source != NestedScrollSource.UserInput) return Offset.Zero
         settling?.cancel()
         val before = distance
         distance = (before + delta * RESISTANCE).coerceIn(0f, trigger * 1.5f)
@@ -107,7 +108,9 @@ fun rememberPullState(onRefresh: suspend () -> Unit): PullState {
     val trigger = with(LocalDensity.current) { TRIGGER.toPx() }
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(onRefresh)
-    return remember(trigger, scope) { PullState(trigger, scope) { latest() } }
+    // A mouse wheel never lets go, which would leave the indicator hanging. Desktops refresh with F5.
+    val enabled = !LocalDesktop.current
+    return remember(trigger, scope, enabled) { PullState(trigger, scope, { latest() }, enabled) }
 }
 
 /** A round card that follows the finger down from [top], and spins while the page reloads. */

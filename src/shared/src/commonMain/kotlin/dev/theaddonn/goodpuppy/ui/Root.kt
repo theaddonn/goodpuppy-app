@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +47,9 @@ import dev.theaddonn.goodpuppy.ui.screens.PairScreen
 import dev.theaddonn.goodpuppy.ui.screens.ProfileScreen
 import dev.theaddonn.goodpuppy.ui.screens.SplashScreen
 import dev.theaddonn.goodpuppy.ui.screens.WelcomeScreen
+
+/** True on Linux, Windows and macOS, where there is a mouse pointer and nothing to pull a page with. */
+val LocalDesktop = staticCompositionLocalOf { false }
 
 /** What every screen needs. Recreated whenever one of the values changes. */
 class Env(
@@ -103,6 +107,7 @@ fun Root(vm: AppViewModel) {
 
     CompositionLocalProvider(
         LocalPalette provides palette,
+        LocalDesktop provides (vm.graph.platform.desktop != null),
         LocalSheetHost provides sheet,
         LocalTextSelectionColors provides TextSelectionColors(palette.ac, palette.ac.copy(alpha = 0.35f)),
     ) {
@@ -125,7 +130,7 @@ fun Root(vm: AppViewModel) {
             }
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
-            sheet.value?.let { SheetLayer(it) }
+            sheet.value?.let { RootSheet(it) }
             if (vm.toast.isNotEmpty()) {
                 Txt(
                     vm.toast,
@@ -142,6 +147,21 @@ fun Root(vm: AppViewModel) {
             }
         }
     }
+}
+
+/**
+ * The sheet's backdrop and body are clickable only to keep clicks from the page underneath, so they
+ * mustn't get the pointing hand; what is in the sheet must.
+ */
+@Composable
+private fun RootSheet(sheet: SheetSpec) {
+    val desktop = LocalDesktop.current
+    val shown = remember(sheet, desktop) {
+        SheetSpec(sheet.title, sheet.onClose) {
+            CompositionLocalProvider(LocalDesktop provides desktop) { sheet.content(this) }
+        }
+    }
+    CompositionLocalProvider(LocalDesktop provides false) { SheetLayer(shown) }
 }
 
 /** Asks once, when there is first something to be notified about. */

@@ -43,6 +43,7 @@ import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.notify.Event
+import dev.theaddonn.goodpuppy.platform.DesktopOptions
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.Confirm
@@ -270,6 +271,7 @@ private fun RoleNames(
     many: String,
     onOne: (String) -> Unit,
     onMany: (String) -> Unit,
+    onEnter: () -> Unit,
 ) {
     val t = env.t
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,7 +281,14 @@ private fun RoleNames(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["label_one"], Modifier.weight(1f)) {
-                Input(one, onOne, maxLength = 20, placeholder = defaultOne, label = "$defaultOne: ${t["label_one"]}")
+                Input(
+                    one,
+                    onOne,
+                    maxLength = 20,
+                    placeholder = defaultOne,
+                    label = "$defaultOne: ${t["label_one"]}",
+                    onImeAction = onEnter,
+                )
             }
             Field(t["label_many"], Modifier.weight(1f)) {
                 Input(
@@ -288,7 +297,40 @@ private fun RoleNames(
                     maxLength = 20,
                     placeholder = defaultMany,
                     label = "$defaultOne: ${t["label_many"]}",
+                    onImeAction = onEnter,
                 )
+            }
+        }
+    }
+}
+
+/** Not on the website: a desktop hears about changes while the app runs, so this is about keeping it running. */
+@Composable
+private fun DesktopSettings(env: Env, options: DesktopOptions) {
+    val t = env.t
+    // The options aren't observable; read back what each change left behind.
+    var closeToTray by remember { mutableStateOf(options.closeToTray) }
+    var startAtLogin by remember { mutableStateOf(options.startAtLogin) }
+
+    Titled(t["notif_section"]) {
+        Group {
+            Part {
+                if (options.canCloseToTray) {
+                    Check(closeToTray, {
+                        options.closeToTray = it
+                        closeToTray = options.closeToTray
+                    }) { Txt(t["desktop_tray"], font(16, 700, colors.tx)) }
+                }
+                if (options.canStartAtLogin) {
+                    Check(startAtLogin, {
+                        options.startAtLogin = it
+                        startAtLogin = options.startAtLogin
+                    }) { Txt(t["desktop_login"], font(16, 700, colors.tx)) }
+                }
+                Hint(t["desktop_hint"])
+            }
+            if (options.hasNotificationSettings) {
+                Action(t["notif_choose"], env.graph.platform::openNotificationSettings, opens = true)
             }
         }
     }
@@ -300,6 +342,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     val vm = env.vm
     val pair = data.state.pair ?: return
     val owner = data.isOwner
+    val desktop = env.graph.platform.desktop
     val savedCurrency = pair.currency.ifEmpty { "PuppyPoints" }
 
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -351,6 +394,9 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             vm.showToast(vm.strings["saved"])
         }
     }
+
+    // Enter saves the names on a desktop; a phone's keyboard only puts itself away there.
+    val enterNames: () -> Unit = { if (desktop != null) saveNames() }
 
     fun setStatus(status: String) = vm.request {
         env.graph.engine.act(own = { it is Event.PausedChanged }) {
@@ -407,7 +453,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             }
         }
 
-        NotificationSettings(env)
+        if (desktop == null) NotificationSettings(env) else DesktopSettings(env, desktop)
         LinkSettings(env)
 
         Titled(t["account_section"]) {
@@ -437,7 +483,13 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     Sheet(naming && owner, t["names_title"], { naming = false }) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field(t["currency_label"]) {
-                Input(currency, { currency = it }, maxLength = 20, label = t["currency_label"])
+                Input(
+                    currency,
+                    { currency = it },
+                    maxLength = 20,
+                    label = t["currency_label"],
+                    onImeAction = enterNames,
+                )
                 Hint(t["currency_hint"])
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -453,6 +505,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 ownerMany,
                 { ownerOne = it },
                 { ownerMany = it },
+                enterNames,
             )
             RoleNames(
                 env,
@@ -463,6 +516,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 puppyMany,
                 { puppyOne = it },
                 { puppyMany = it },
+                enterNames,
             )
             Btn(t["save"], ::saveNames, Modifier.fillMaxWidth(), enabled = currency.isNotBlank())
         }

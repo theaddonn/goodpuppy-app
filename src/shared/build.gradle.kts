@@ -21,6 +21,10 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
+    jvm {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
@@ -63,6 +67,13 @@ kotlin {
             implementation(libs.android.activity.compose)
             implementation(libs.android.core.ktx)
             implementation(libs.coroutines.android)
+        }
+        jvmMain {
+            // The same font file the Android app uses.
+            resources.srcDir("src/androidMain/res/font")
+            dependencies {
+                implementation(libs.ktor.okhttp)
+            }
         }
         iosMain.dependencies {
             implementation(libs.ktor.darwin)

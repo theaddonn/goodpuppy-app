@@ -301,7 +301,7 @@ release-check:
     echo
     if [ "$failed" = 0 ]; then
         echo "Ready. To publish $version:"
-        echo "  git tag v$version && git push origin v$version"
+        echo "  git tag -m \"GoodPuppy $version\" v$version && git push origin v$version"
     else
         echo "Not ready to publish." >&2
         exit 1

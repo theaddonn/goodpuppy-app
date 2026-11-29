@@ -66,7 +66,7 @@ The workflows run recipes too; those only they need start with `ci-`.
 3. `just release-check`. It checks that the versions agree and are new, that `main` is clean and pushed, that CI
    passed and that the signing secrets are set (these two need a signed-in [gh](https://cli.github.com)). It
    publishes nothing.
-4. `git tag v1.2.3 && git push origin v1.2.3`
+4. `git tag -m "GoodPuppy 1.2.3" v1.2.3 && git push origin v1.2.3`
 
 The workflow signs with the release key from the repository's Actions secrets (`ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).

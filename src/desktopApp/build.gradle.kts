@@ -29,7 +29,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(libs.coroutines.swing)
-    // Notifications with buttons on Linux.
+    // Notifications with buttons, and the tray icon, on Linux.
     implementation(libs.dbus.core)
     implementation(libs.dbus.unixsocket)
     // dbus-java logs through SLF4J, which complains without somewhere to log to.

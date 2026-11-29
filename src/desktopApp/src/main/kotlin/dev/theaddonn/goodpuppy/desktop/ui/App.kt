@@ -19,6 +19,7 @@ import dev.theaddonn.goodpuppy.ui.AppViewModel
 import dev.theaddonn.goodpuppy.ui.Root
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.awt.Desktop
@@ -37,17 +38,20 @@ import kotlin.time.Duration.Companion.seconds
 fun runApp(os: Os, directory: Path, baseUrl: String, args: List<String>, asks: Asks, instance: AutoCloseable) {
     // Read by AWT as it starts: the name in the macOS menu bar.
     System.setProperty("apple.awt.application.name", "GoodPuppy")
+    // The menu bar paints the tray icon's shape itself, light or dark.
+    System.setProperty("apple.awt.enableTemplateImages", "true")
     if (os == Os.LINUX) nameWindows()
     val image = ImageIO.read(checkNotNull(Asks::class.java.getResource("/icon.png")) { "No icon.png" })
 
-    val tray = Tray(
+    val tray = systemTray(
         os,
+        image,
         onOpen = { asks.send { show() } },
         onQuit = { asks.send { quit() } },
         onLost = { asks.send { trayLost() } },
     )
     // At login the app can be quicker than the desktop's tray.
-    val trayAvailable = tray.install(image, patience = if (wantsWindow(args)) Duration.ZERO else 10.seconds)
+    val trayAvailable = tray.install(patience = if (wantsWindow(args)) Duration.ZERO else 10.seconds)
 
     val notifications = DesktopNotifications(os, asks.noteActions, tray)
     lateinit var background: BackgroundWork
@@ -87,10 +91,13 @@ fun runApp(os: Os, directory: Path, baseUrl: String, args: List<String>, asks: A
     application {
         LaunchedEffect(Unit) { asks.carryOut(shell) }
         LaunchedEffect(Unit) {
-            graph.prefs.settings.map { it.lang }.distinctUntilChanged().collect {
-                val t = Strings(it)
-                tray.label(t["tray_open"], t["tray_quit"])
-            }
+            val language = graph.prefs.settings.map { it.lang }.distinctUntilChanged()
+            // Here and not in the window, which is gone while the app is in the tray.
+            combine(language, graph.engine.data) { lang, data -> Strings(lang, data?.state?.pair) to data }
+                .collect { (t, data) ->
+                    tray.label(t["tray_open"], t["tray_quit"])
+                    tray.update(trayFace(data, t))
+                }
         }
         LaunchedEffect(Unit) {
             snapshotFlow { shell.window.run { listOf(size, position, placement, isMinimized) } }.collectLatest {

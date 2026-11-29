@@ -170,12 +170,17 @@ The app hears about changes for as long as it runs, holding the realtime stream 
 case it missed something. Nothing arrives once it has quit. Closing the window keeps it in the tray, where there
 is one, and it can start at login.
 
+The tray icon shows the points: your own as a puppy, your puppy's as an owner. An owner with several puppies, or
+someone in no group, gets a paw instead. The menu and the tooltip have the exact numbers, for each puppy; the icon
+itself shortens 1000 and up to `1k`.
+
 | | Linux | Windows | macOS |
 |---|---|---|---|
 | Notifications | The desktop's own (D-Bus) | Tray messages | Through AppleScript, so they count as Script Editor's |
 | Approve / Reject | Buttons, where the notification server has them | In the app | In the app |
 | A click opens the app | Yes | Yes | No |
-| Tray | KDE and others with an X11 tray; GNOME needs an extension | Yes | Menu bar |
+| Tray | KDE and most panels (StatusNotifierItem), else an X11 tray; GNOME needs an extension | Yes | Menu bar |
+| Tray icon | One colour, the panel's own; coloured on an X11 tray | Coloured | One colour, the menu bar's own |
 
 While the app is open, it updates live either way.
 

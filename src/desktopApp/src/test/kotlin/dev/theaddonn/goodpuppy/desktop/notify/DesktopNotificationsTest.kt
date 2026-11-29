@@ -1,5 +1,6 @@
 package dev.theaddonn.goodpuppy.desktop.notify
 
+import dev.theaddonn.goodpuppy.desktop.Os
 import dev.theaddonn.goodpuppy.platform.Decision
 import dev.theaddonn.goodpuppy.platform.Note
 import dev.theaddonn.goodpuppy.platform.NoteCategory
@@ -130,6 +131,8 @@ class DesktopNotificationsTest {
 
     @Test
     fun `without a bus the tray speaks`() {
+        // The D-Bus code is Linux's alone; elsewhere it is never asked.
+        if (Os.current != Os.LINUX) return
         val notifications = overBus("unix:path=/nonexistent/goodpuppy-bus")
 
         notifications.post(note("error", text = ""))

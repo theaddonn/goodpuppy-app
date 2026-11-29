@@ -3,6 +3,8 @@ package dev.theaddonn.goodpuppy.ui.screens
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.notify.Event
@@ -97,6 +100,33 @@ private fun Context.openNotificationSettings() {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
     runCatching { startActivity(intent) }
+}
+
+/** False while Android would still send the site's links to the browser. Always true before 12. */
+private fun Context.opensSiteLinks(): Boolean {
+    if (Build.VERSION.SDK_INT < 31) return true
+    val state = getSystemService(DomainVerificationManager::class.java)
+        .getDomainVerificationUserState(packageName) ?: return true
+    val host = state.hostToStateMap["goodpuppy.app"] ?: return true
+    return state.isLinkHandlingAllowed && host != DomainVerificationUserState.DOMAIN_STATE_NONE
+}
+
+/** Not on the website: shown only until links open here. */
+@Composable
+private fun LinkSettings(env: Env) {
+    if (Build.VERSION.SDK_INT < 31) return
+    val context = LocalContext.current
+    var opens by remember { mutableStateOf(context.opensSiteLinks()) }
+    LifecycleResumeEffect(Unit) {
+        opens = context.opensSiteLinks()
+        onPauseOrDispose {}
+    }
+    if (opens) return
+    Btn(env.t["links_open"], {
+        val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri())
+        runCatching { context.startActivity(intent) }
+    }, Modifier.fillMaxWidth(), ghost = true)
+    Hint(env.t["links_hint"])
 }
 
 /** Not on the website: how and when this phone hears about changes. */
@@ -272,6 +302,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         Btn(t["leave_group"], { leaving = true }, Modifier.fillMaxWidth(), ghost = true)
 
         NotificationSettings(env)
+        LinkSettings(env)
     }
 
     Sheet(deleting, t["delete_account"], { deleting = false }) {

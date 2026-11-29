@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.theaddonn.goodpuppy",
+      "sha256_cert_fingerprints": [
+        "8A:9E:68:8E:20:40:59:E1:77:E1:9A:8B:09:25:95:C8:9B:85:10:F5:94:D2:FC:F5:D6:97:44:51:41:09:83:57"
+      ]
+    }
+  }
+]

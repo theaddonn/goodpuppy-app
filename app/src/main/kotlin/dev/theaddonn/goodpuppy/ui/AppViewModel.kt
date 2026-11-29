@@ -111,7 +111,7 @@ class AppViewModel(application: Application, saved: SavedStateHandle) : AndroidV
     fun selectTab(tab: String) = reset(Route.Main(tab))
 
     fun openTab(tab: String) {
-        if (tab !in setOf("home", "ledger", "shop")) return
+        if (tab !in setOf("home", "ledger", "shop", "puppies", "settings")) return
         // "Invite someone" is a page on top of the tabs, so it can be left for one.
         val current = route
         if (current is Route.Main || current is Route.Invite && current.add) selectTab(tab) else wantedTab = tab

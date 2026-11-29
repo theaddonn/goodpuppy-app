@@ -53,14 +53,16 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** Invitation links from the web, and taps on our own notifications. */
+    /** Links to the website, and taps on our own notifications. */
     private fun handle(intent: Intent?) {
         val data = intent?.data ?: return
         when {
             data.scheme == "https" && data.path?.startsWith("/join") == true ->
                 viewModel.openJoin(data.getQueryParameter("c").orEmpty())
 
-            data.scheme == "goodpuppy" && data.host == "open" ->
+            // Our notifications, and the site's /app/... pages. Its other pages just open the app.
+            data.scheme == "goodpuppy" && data.host == "open" ||
+                data.scheme == "https" && data.path?.startsWith("/app/") == true ->
                 viewModel.openTab(data.lastPathSegment.orEmpty())
         }
     }

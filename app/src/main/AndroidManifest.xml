@@ -29,16 +29,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Invitation links. Without the site's assetlinks.json, Android needs the user to
-                 enable "open supported links" for the app once. -->
-            <intent-filter>
+            <!-- The site's pages. autoVerify opens them here without asking, once the site
+                 publishes docs/assetlinks.json; until then the user has to allow it once.
+                 Terms and privacy are left out: the app itself opens those in the browser. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="goodpuppy.app"
-                    android:pathPrefix="/join"
-                    android:scheme="https" />
+                <data android:scheme="https" />
+                <data android:host="goodpuppy.app" />
+                <data android:path="/" />
+                <data android:path="/account" />
+                <data android:path="/invite" />
+                <data android:path="/join" />
+                <data android:path="/lang" />
+                <data android:path="/login" />
+                <data android:path="/pair" />
+                <data android:path="/profile" />
+                <data android:path="/welcome" />
+                <data android:pathPrefix="/app/" />
             </intent-filter>
         </activity>
 

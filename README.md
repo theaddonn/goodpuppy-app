@@ -36,10 +36,17 @@ While the app is open, it updates live either way. Each kind of notification can
 
 Things you do in the app don't notify you. Things you do on the website with the same account can.
 
-### Invitation links
+### Links to the site
 
-`https://goodpuppy.app/join?c=…` links can open in the app, but only after you turn on
-*App info → Open by default → Add link → goodpuppy.app*. Automatic link handling would need a file on the site.
+The app claims the site's pages (`/join?c=…`, `/app/…`, sign-in and so on; not terms and privacy).
+
+**Opening them with no setup needs one file on the site.** Since Android 12 a link goes straight to an app only if
+the website itself vouches for it. The site's author has to serve [docs/assetlinks.json](docs/assetlinks.json) at
+`https://goodpuppy.app/.well-known/assetlinks.json`, as `application/json` and without redirects. Android picks
+it up when the app is next installed or updated. The fingerprint in it belongs to the release signing key.
+
+Until then, each phone needs it allowed once: *Settings → Open GoodPuppy links here* in the app, then *Add link →
+goodpuppy.app*. On Android 11 and older, Android just asks which app to use.
 
 ## Build
 
@@ -77,8 +84,11 @@ Add `-Pgoodpuppy.minifyDebug` to check the shrunk build. Only debug builds may u
 
 ## Known limits
 
-- The API is undocumented and was read from the website's JavaScript. It was tested against the mock, **not
-  against the real server with an account**, so a server-side detail may differ. A site update can break the app.
+- The API is undocumented and was read from the website's JavaScript. Against the real server, sign-in, token
+  refresh, state, ledger and the realtime subscription were checked **read-only, as a Puppy**. Everything that
+  changes data, and the shape of a redemption or reward record, was only tested against the mock. A site update can
+  break the app.
+- The site's proxy cuts an idle realtime stream after about two minutes; the app reconnects and re-reads.
 - Only tried on an emulator. In particular, how quickly instant notifications arrive while a real phone sleeps
   is unmeasured.
 - Terms and privacy policy open in the browser, so they are always the current ones.

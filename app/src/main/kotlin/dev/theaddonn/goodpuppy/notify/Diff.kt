@@ -146,7 +146,8 @@ fun withoutEchoes(events: List<Event>): List<Event> {
     return events.filterNot { event ->
         if (event !is Event.Points || event.entry.type == "manual") return@filterNot false
         val match = told.indexOfFirst {
-            it.cost == -event.entry.amount && it.puppy.ifEmpty { it.requestedBy } == event.entry.puppy
+            if (event.entry.redemption.isNotEmpty()) it.id == event.entry.redemption
+            else it.cost == -event.entry.amount && it.puppy.ifEmpty { it.requestedBy } == event.entry.puppy
         }
         if (match >= 0) told.removeAt(match)
         match >= 0

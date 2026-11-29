@@ -615,10 +615,11 @@ class Store:
 
     # ----- points and rewards -----
 
-    def add_entry(self, pid, puppy, amount, reason, kind):
+    def add_entry(self, pid, puppy, amount, reason, kind, redemption=""):
         eid = new_id()
         self.ledger[eid] = {"id": eid, "pair": pid, "type": kind, "reason": reason,
-                            "amount": amount, "created": self.stamp(), "puppy": puppy}
+                            "amount": amount, "created": self.stamp(), "puppy": puppy,
+                            "redemption": redemption}
         self.publish_record("ledger", "create", self.ledger[eid])
         return self.record("ledger", self.ledger[eid])
 
@@ -712,7 +713,7 @@ class Store:
         item["updated"] = self.stamp()
         if action == "approve":
             self.add_entry(pair["id"], item["puppy"], -item["cost"],
-                           "Canje: " + item["reward_title"], "redemption")
+                           "Canje: " + item["reward_title"], "redemption", item["id"])
         self.publish_record("redemptions", "update", item)
         return self.record("redemptions", item)
 

@@ -67,6 +67,8 @@ data class LedgerEntry(
     val amount: Int = 0,
     val created: String = "",
     val puppy: String = "",
+    /** Id of the redemption this entry pays for; empty for points given by hand. */
+    val redemption: String = "",
 )
 
 @Serializable

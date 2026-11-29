@@ -65,14 +65,17 @@ class Realtime(
         }
         var backoff = MIN_BACKOFF
         while (isActive) {
+            var connected = false
             if (prefs.session.value != null) {
                 try {
-                    listen(onConnected = { backoff = MIN_BACKOFF }, changes = changes)
+                    listen(onConnected = { connected = true; backoff = MIN_BACKOFF }, changes = changes)
                 } catch (e: Exception) {
                     ensureActive()
                 }
             }
-            // The server drops idle streams every few minutes, so reconnecting is routine.
+            // A working stream that ended: don't let the phone doze off before the next one is up.
+            if (connected) keepAwake()
+            // The server's proxy cuts idle streams after about two minutes, so reconnecting is routine.
             kotlinx.coroutines.withTimeoutOrNull(backoff) { retryNow.receive() }
             backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
         }

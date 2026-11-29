@@ -121,6 +121,14 @@ class DiffTest {
     }
 
     @Test
+    fun `a ledger entry that names its redemption is matched by that`() {
+        val approved = Event.Resolved(request("r"), "approved", "Luna", mine = true)
+        val other = Event.Points(entry("x", -20, type = "redemption").copy(redemption = "q"), "Luna", forMe = true)
+        val own = Event.Points(entry("l", -20, type = "redemption").copy(redemption = "r"), "Luna", forMe = true)
+        assertEquals(listOf(approved, other), withoutEchoes(listOf(approved, other, own)))
+    }
+
+    @Test
     fun `custom names fill the placeholders`() {
         val t = Strings("en", Pair("p", currency = "Stars", puppyLabel = "Kitten"))
         assertEquals("You don't have enough Stars.", t["err_funds"])

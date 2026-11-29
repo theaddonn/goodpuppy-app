@@ -96,7 +96,7 @@ fun runApp(os: Os, directory: Path, baseUrl: String, args: List<String>, asks: A
             combine(language, graph.engine.data) { lang, data -> Strings(lang, data?.state?.pair) to data }
                 .collect { (t, data) ->
                     tray.label(t["tray_open"], t["tray_quit"])
-                    tray.update(trayFace(data, t))
+                    tray.update(trayLines(data, t))
                 }
         }
         LaunchedEffect(Unit) {

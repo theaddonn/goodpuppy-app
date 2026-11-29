@@ -39,8 +39,6 @@ interface StatusNotifierItem : DBusInterface {
     @DBusMemberName("ProvideXdgActivationToken")
     fun activationToken(token: String)
 
-    class NewIcon(path: String) : DBusSignal(path)
-
     class NewToolTip(path: String) : DBusSignal(path)
 }
 

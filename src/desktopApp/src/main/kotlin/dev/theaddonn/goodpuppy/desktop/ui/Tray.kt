@@ -14,7 +14,7 @@ import java.awt.image.BufferedImage
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-/** The icon in the notification area, which shows the points. */
+/** The icon in the notification area, whose menu and tooltip have the points. */
 interface Tray : TrayMessenger {
     /** True while there is somewhere to come back from. A tray can go away while the app runs. */
     val available: Boolean
@@ -24,7 +24,8 @@ interface Tray : TrayMessenger {
 
     fun label(openLabel: String, quitLabel: String)
 
-    fun update(face: TrayFace)
+    /** Shows these [lines] about the points. */
+    fun update(lines: List<String>)
 
     fun remove()
 }
@@ -44,7 +45,7 @@ class PreferredTray(private val first: Tray, private val second: Tray) : Tray {
 
     /** Kept for whichever is installed. */
     private var labels: kotlin.Pair<String, String>? = null
-    private var face = TrayFace()
+    private var lines = emptyList<String>()
 
     override val available: Boolean get() = used.available
 
@@ -59,7 +60,7 @@ class PreferredTray(private val first: Tray, private val second: Tray) : Tray {
         used = if (installed) first else second
         if (!installed && !second.install()) return false
         labels?.let { used.label(it.first, it.second) }
-        used.update(face)
+        used.update(lines)
         return true
     }
 
@@ -68,9 +69,9 @@ class PreferredTray(private val first: Tray, private val second: Tray) : Tray {
         used.label(openLabel, quitLabel)
     }
 
-    override fun update(face: TrayFace) {
-        this.face = face
-        used.update(face)
+    override fun update(lines: List<String>) {
+        this.lines = lines
+        used.update(lines)
     }
 
     override fun show(title: String, text: String, onClick: () -> Unit) = used.show(title, text, onClick)
@@ -96,7 +97,7 @@ class AwtTray(
     private val quit = MenuItem().apply { addActionListener { onQuit() } }
     private val menu = PopupMenu()
     private var icon: TrayIcon? = null
-    private var face = TrayFace()
+    private var lines = emptyList<String>()
 
     /** What clicking the latest message does. */
     private var clicked: (() -> Unit)? = null
@@ -111,7 +112,7 @@ class AwtTray(
         }
         val tray = SystemTray.getSystemTray()
         fillMenu()
-        val added = TrayIcon(picture(tray), tooltip(), menu)
+        val added = TrayIcon(trayImage(image, tray.trayIconSize.width, os), tooltip(), menu)
         // A clicked message arrives here; so does a double click on the icon, which forgets the message first.
         added.addActionListener {
             (clicked ?: onOpen)()
@@ -146,24 +147,21 @@ class AwtTray(
         quit.label = quitLabel
     }
 
-    override fun update(face: TrayFace) {
-        if (face == this.face) return
-        this.face = face
+    override fun update(lines: List<String>) {
+        if (lines == this.lines) return
+        this.lines = lines
         val shown = icon ?: return
         fillMenu()
-        shown.image = picture(SystemTray.getSystemTray())
         shown.toolTip = tooltip()
     }
 
-    private fun picture(tray: SystemTray) = trayImage(image, tray.trayIconSize.width, os, face.points)
-
-    private fun tooltip() = (listOf("GoodPuppy") + face.lines).joinToString(" · ")
+    private fun tooltip() = (listOf("GoodPuppy") + lines).joinToString(" · ")
 
     /** The points first, as lines that can't be clicked. */
     private fun fillMenu() {
         menu.removeAll()
-        face.lines.forEach { menu.add(MenuItem(it).apply { isEnabled = false }) }
-        if (face.lines.isNotEmpty()) menu.addSeparator()
+        lines.forEach { menu.add(MenuItem(it).apply { isEnabled = false }) }
+        if (lines.isNotEmpty()) menu.addSeparator()
         menu.add(open)
         menu.add(quit)
     }

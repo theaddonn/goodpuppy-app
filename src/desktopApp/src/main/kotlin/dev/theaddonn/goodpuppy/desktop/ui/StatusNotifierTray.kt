@@ -19,6 +19,7 @@ private const val WATCHER = "org.kde.StatusNotifierWatcher"
 private const val WATCHER_PATH = "/StatusNotifierWatcher"
 private const val ITEM = "org.kde.StatusNotifierItem"
 private const val ITEM_PATH = "/StatusNotifierItem"
+private const val ICON = "goodpuppy-paw-symbolic"
 private const val MENU = "com.canonical.dbusmenu"
 private const val MENU_PATH = "/MenuBar"
 
@@ -43,7 +44,7 @@ class StatusNotifierTray(
 ) : Tray {
     private var connection: DBusConnection? = null
 
-    /** Where the panel reads the icons from. */
+    /** Where the panel reads the icon from. */
     private var icons: Path? = null
 
     @Volatile private var watched = false
@@ -54,7 +55,7 @@ class StatusNotifierTray(
     private var complained = false
 
     // Read by D-Bus's threads, so each is replaced and never changed.
-    @Volatile private var face = TrayFace()
+    @Volatile private var lines = emptyList<String>()
 
     @Volatile private var labels = "Open" to "Quit"
 
@@ -97,8 +98,10 @@ class StatusNotifierTray(
     }
 
     private fun export(bus: DBusConnection) {
-        icons = Files.createTempDirectory("goodpuppy-tray").also { it.toFile().deleteOnExit() }
-        writeIcon()
+        icons = Files.createTempDirectory("goodpuppy-tray").also { directory ->
+            directory.toFile().deleteOnExit()
+            Files.writeString(directory.resolve("$ICON.svg"), symbolicSvg()).toFile().deleteOnExit()
+        }
         bus.exportObject(ITEM_PATH, Item())
         bus.exportObject(MENU_PATH, Menu())
         val name = "$ITEM-${ProcessHandle.current().pid()}-1"
@@ -136,11 +139,9 @@ class StatusNotifierTray(
     }
 
     @Synchronized
-    override fun update(face: TrayFace) {
-        if (face == this.face) return
-        this.face = face
-        writeIcon()
-        send { StatusNotifierItem.NewIcon(ITEM_PATH) }
+    override fun update(lines: List<String>) {
+        if (lines == this.lines) return
+        this.lines = lines
         send { StatusNotifierItem.NewToolTip(ITEM_PATH) }
         menuChanged()
     }
@@ -153,19 +154,6 @@ class StatusNotifierTray(
     private fun send(signal: () -> DBusSignal) {
         val bus = connection?.takeIf { installed && it.isConnected } ?: return
         runCatching { bus.sendMessage(signal()) }.onFailure { System.err.println("Couldn't update the tray: $it") }
-    }
-
-    /** A name for each picture: panels keep the ones they have read. */
-    private val iconName: String get() = "goodpuppy-${face.points?.let(::shortPoints) ?: "paw"}-symbolic"
-
-    private fun writeIcon() {
-        val directory = icons ?: return
-        val file = directory.resolve("$iconName.svg")
-        if (Files.exists(file)) return
-        runCatching {
-            Files.writeString(file, symbolicSvg(face.points))
-            file.toFile().deleteOnExit()
-        }.onFailure { System.err.println("Couldn't draw the tray icon: $it") }
     }
 
     // There are no messages here; the notification server is the way to say something.
@@ -184,7 +172,7 @@ class StatusNotifierTray(
 
     private fun itemProperties(): Map<String, Variant<*>> {
         // A tooltip may be read as markup, and names are typed by users.
-        val text = face.lines.joinToString("<br>") {
+        val text = lines.joinToString("<br>") {
             it.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         }
         return mapOf(
@@ -194,7 +182,7 @@ class StatusNotifierTray(
             "Status" to Variant("Active"),
             "WindowId" to Variant(0),
             "IconThemePath" to Variant(icons?.toString().orEmpty()),
-            "IconName" to Variant(iconName),
+            "IconName" to Variant(ICON),
             "ToolTip" to Variant(ToolTip("", emptyList(), "GoodPuppy", text)),
             "ItemIsMenu" to Variant(false),
             "Menu" to Variant(DBusPath(MENU_PATH)),
@@ -206,9 +194,10 @@ class StatusNotifierTray(
         // An underscore marks the next letter as a shortcut; doubled it is just an underscore.
         fun label(text: String) = "label" to Variant(text.replace("_", "__"))
 
-        val lines = face.lines
-        lines.forEachIndexed { index, line -> put(LINES + index, mapOf(label(line), "enabled" to Variant(false))) }
-        if (lines.isNotEmpty()) put(SEPARATOR, mapOf("type" to Variant("separator")))
+        // Read once: an update may come in between.
+        val points = lines
+        points.forEachIndexed { index, line -> put(LINES + index, mapOf(label(line), "enabled" to Variant(false))) }
+        if (points.isNotEmpty()) put(SEPARATOR, mapOf("type" to Variant("separator")))
         val (open, quit) = labels
         put(OPEN, mapOf(label(open)))
         put(QUIT, mapOf(label(quit)))

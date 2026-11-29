@@ -170,9 +170,7 @@ The app hears about changes for as long as it runs, holding the realtime stream 
 case it missed something. Nothing arrives once it has quit. Closing the window keeps it in the tray, where there
 is one, and it can start at login.
 
-The tray icon is a paw with the points in it: your own as a puppy, your puppy's as an owner. An owner with several
-puppies, or someone in no group, gets an empty paw. The menu and the tooltip have the exact numbers, for each puppy; the icon
-itself shortens 1000 and up to `1k`.
+The tray icon is a paw. Its menu and tooltip have the points: your own as a puppy, each puppy's as an owner.
 
 | | Linux | Windows | macOS |
 |---|---|---|---|

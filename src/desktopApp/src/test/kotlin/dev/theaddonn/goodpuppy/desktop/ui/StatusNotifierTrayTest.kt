@@ -131,7 +131,7 @@ class StatusNotifierTrayTest {
     }
 
     @Test
-    fun `the panel gets the points, a menu and the clicks`() = PrivateBus.start()?.use { bus ->
+    fun `the panel gets the paw, the points, a menu and the clicks`() = PrivateBus.start()?.use { bus ->
         FakePanel(bus.address).use { panel ->
             val tray = tray(bus.address)
             tray.label("Open_it", "Quit")
@@ -144,12 +144,12 @@ class StatusNotifierTrayTest {
             panel.send("menu")
             assertEquals("menu|1:Open__it|2:Quit", panel.answer())
 
-            tray.update(TrayFace(105, listOf("<Luna>: 105 PuppyPoints")))
-            val signals = List(3) { panel.seen.next() }.toSet()
-            assertEquals(setOf("signal|NewIcon", "signal|NewToolTip", "signal|LayoutUpdated"), signals)
+            tray.update(listOf("<Luna>: 105 PuppyPoints"))
+            val signals = List(2) { panel.seen.next() }.toSet()
+            assertEquals(setOf("signal|NewToolTip", "signal|LayoutUpdated"), signals)
             panel.send("read")
             assertEquals(
-                "item|goodpuppy|Active|goodpuppy-105-symbolic|svg|&lt;Luna&gt;: 105 PuppyPoints|/MenuBar",
+                "item|goodpuppy|Active|goodpuppy-paw-symbolic|svg|&lt;Luna&gt;: 105 PuppyPoints|/MenuBar",
                 panel.answer(),
             )
             panel.send("menu")
@@ -216,8 +216,8 @@ class PreferredTrayTest {
             log += openLabel
         }
 
-        override fun update(face: TrayFace) {
-            log += "${face.points}"
+        override fun update(lines: List<String>) {
+            log += lines
         }
 
         override fun show(title: String, text: String, onClick: () -> Unit) = true
@@ -233,7 +233,7 @@ class PreferredTrayTest {
         val second = FakeTray(failures = 0)
         val tray = PreferredTray(first, second)
         tray.label("Open", "Quit")
-        tray.update(TrayFace(3))
+        tray.update(listOf("3"))
         assertTrue(tray.install(10.seconds))
         assertEquals(listOf("Open", "3"), first.log)
         assertTrue(tray.available)
@@ -245,7 +245,7 @@ class PreferredTrayTest {
         val second = FakeTray(failures = 0)
         val tray = PreferredTray(first, second)
         assertTrue(tray.install())
-        tray.update(TrayFace(7))
+        tray.update(listOf("7"))
         assertEquals(listOf("removed"), first.log)
         assertEquals("7", second.log.last())
         assertFalse(PreferredTray(FakeTray(1), FakeTray(1)).install())

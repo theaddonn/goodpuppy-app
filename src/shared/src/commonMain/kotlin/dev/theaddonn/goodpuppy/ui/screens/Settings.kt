@@ -102,7 +102,8 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 /** A heading that stays with what it heads, closer to it than to what comes before. */
 @Composable
 private fun Titled(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // As far under its heading as the cards of the other wide pages are.
+    Column(verticalArrangement = Arrangement.spacedBy(if (windowClass().wide) 12.dp else 8.dp)) {
         Section(title)
         content()
     }
@@ -412,7 +413,7 @@ private fun Category(title: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Shortcuts(env: Env, pages: Int) {
     val t = env.t
-    val key = if (env.graph.platform.name == "macOS") "⌘" else "Ctrl+"
+    val key = env.keys("")
     Titled(t["keys_title"]) {
         Group {
             listOf(
@@ -569,7 +570,6 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     @Composable
     fun Hearing() {
         if (desktop == null) NotificationSettings(env) else DesktopSettings(env, desktop)
-        LinkSettings(env)
     }
 
     @Composable
@@ -611,7 +611,13 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             add(t["notif_section"] to { Hearing() })
             if (desktop != null) add(t["keys_title"] to { Shortcuts(env, mainTabs(data.state.members.size).size) })
             // Last: it ends with the version, which closes the page where the parts are all in one column.
-            add(t["account_section"] to { Account() })
+            add(
+                t["account_section"] to {
+                    // Not under the notifications, where nobody would look for it.
+                    LinkSettings(env)
+                    Account()
+                },
+            )
         }
         var chosen by rememberSaveable { mutableIntStateOf(0) }
         Pane(t["settings_title"], width = 880.dp, banner = banner, scroll = scroll) {
@@ -623,7 +629,11 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                                 Category(title, index == chosen) { chosen = index }
                             }
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Down by as much as puts the part's heading level with the first category.
+                        Column(
+                            Modifier.weight(1f).padding(top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
                             parts.getOrNull(chosen)?.second?.invoke()
                         }
                     }
@@ -638,6 +648,7 @@ fun SettingsTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             Appearance()
             GroupSettings()
             Hearing()
+            LinkSettings(env)
             if (desktop != null) Shortcuts(env, mainTabs(data.state.members.size).size)
             Account()
         }

@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -27,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.theaddonn.goodpuppy.Graph
 import dev.theaddonn.goodpuppy.ui.AppViewModel
 import dev.theaddonn.goodpuppy.ui.Focused
+import dev.theaddonn.goodpuppy.ui.Input
 import dev.theaddonn.goodpuppy.ui.LocalDesktop
 import dev.theaddonn.goodpuppy.ui.PullState
 import dev.theaddonn.goodpuppy.ui.Root
@@ -90,6 +94,25 @@ class PullToRefreshTest {
         assertEquals(0f, hanging(desktop = true))
         // Why it is off there: a wheel never lets go.
         assertTrue(hanging(desktop = false) > 0f)
+    }
+}
+
+class TypingTest {
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun `a field that takes the focus by itself is typed into after what it says`() {
+        var text by mutableStateOf("abc")
+        val scene = ImageComposeScene(400, 200, Density(1f)) {
+            CompositionLocalProvider(LocalDesktop provides true) { Input(text, { text = it }, autoFocus = true) }
+        }
+        try {
+            scene.frames(10)
+            EventQueue.invokeAndWait { scene.sendKeyEvent(KeyEvent(Key.Backspace, KeyEventType.KeyDown)) }
+            scene.frames(5)
+            assertEquals("ab", text)
+        } finally {
+            scene.close()
+        }
     }
 }
 
@@ -234,6 +257,32 @@ class NavigationRenderTest {
             frames(30)
             assertEquals(0, vm.modals)
             assertSame(opener, Focused.item)
+        }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun `tab goes round inside a dialog, both ways`() {
+        if (url == null) {
+            println("GP_MOCK_URL is not set; skipped")
+            return
+        }
+        owner(1280, 800) { vm, shell ->
+            EventQueue.invokeAndWait { shell.carryOut(Shortcut.NEW) }
+            frames(30)
+            assertEquals(1, vm.modals)
+            for (back in listOf(false, true)) {
+                // The dialog's three buttons; its two fields don't say that they have the focus.
+                val visited = (1..12).mapNotNull {
+                    EventQueue.invokeAndWait {
+                        sendKeyEvent(KeyEvent(Key.Tab, KeyEventType.KeyDown, isShiftPressed = back))
+                    }
+                    frames(5)
+                    Focused.item
+                }
+                assertEquals(3, visited.distinct().size, "nothing outside the dialog, backwards: $back")
+                assertTrue(visited.count { it === visited.first() } > 1, "round again, backwards: $back")
+            }
         }
     }
 

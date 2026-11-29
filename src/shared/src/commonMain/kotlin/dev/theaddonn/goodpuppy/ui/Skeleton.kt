@@ -12,14 +12,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -69,13 +76,20 @@ fun HomeSkeleton(label: String) {
             val full = window == WindowClass.EXPANDED
             Row(Modifier.fillMaxSize()) {
                 // The navigation's place.
+                val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
                 Column(
-                    Modifier.width(
-                        if (full) SIDEBAR else RAIL,
-                    ).fillMaxHeight().background(card).padding(top = statusTop()),
+                    Modifier
+                        .fillMaxHeight()
+                        .background(card)
+                        .windowInsetsPadding(sides.only(WindowInsetsSides.Left + WindowInsetsSides.Bottom))
+                        .padding(top = statusTop())
+                        .width(if (full) SIDEBAR else RAIL),
                     horizontalAlignment = if (full) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.height(HEADER).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.height(headerHeight()).padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Block(Modifier.size(40.dp), CircleShape)
                     }
                     Column(
@@ -104,10 +118,11 @@ fun HomeSkeleton(label: String) {
                 }
                 // The page's, laid out as HomeWide is.
                 val inner = Modifier.widthIn(max = 1184.dp).fillMaxWidth().padding(horizontal = 32.dp)
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sides.only(WindowInsetsSides.Right)),
+                ) {
                     Box(
-                        Modifier.fillMaxWidth().padding(top = statusTop()).height(HEADER).ruledBelow(),
-                        contentAlignment = Alignment.TopCenter,
+                        Modifier.fillMaxWidth().padding(top = statusTop()).height(headerHeight()).ruledBelow(),
                     ) {
                         Row(inner.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                             Line(180.dp, 22.dp)

@@ -190,17 +190,18 @@ fun SearchField(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(22.dp)
     val focusManager = LocalFocusManager.current
+    val (typed, onTyped) = rememberTyped(value, onValueChange)
     BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(100)) },
+        value = typed,
+        onValueChange = { onTyped(if (it.text.length > 100) it.copy(text = it.text.take(100)) else it) },
         modifier = modifier
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .onFocusChanged { focused = it.isFocused }
-            // Before the window takes it for "go back".
+            // Before the window takes it for "go back". A first Escape empties the box, a second leaves it.
             .onPreviewKeyEvent {
-                val empty = it.key == Key.Escape && it.type == KeyEventType.KeyDown && value.isNotEmpty()
-                if (empty) onValueChange("")
-                empty
+                if (it.key != Key.Escape || it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (value.isNotEmpty()) onValueChange("") else focusManager.clearFocus()
+                true
             }
             .semantics { contentDescription = placeholder },
         textStyle = font(15, 600, c.tx),

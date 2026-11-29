@@ -274,6 +274,8 @@ internal fun PendingRequests(
     modifier: Modifier,
     /** Whether there is room for the answers beside what is asked. */
     beside: Boolean = false,
+    /** Under the heading. */
+    gap: Dp = 16.dp,
 ) {
     val t = env.t
     val vm = env.vm
@@ -307,7 +309,7 @@ internal fun PendingRequests(
         send(id, action)
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         Section(t["pending_title"])
         AnimatedItems(requests, { it.id }, gap = 12.dp) { request ->
             val requester = data.state.members.firstOrNull { it.id == request.requestedBy }?.name ?: "—"
@@ -322,7 +324,11 @@ internal fun PendingRequests(
             }
 
             if (data.isOwner && beside) {
-                Cd {
+                // As much room around it as the wide cards under it have, so their avatars line up.
+                Row(
+                    Modifier.fillMaxWidth().background(colors.card, RoundedCornerShape(20.dp)).padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Avatar(data.state.members.firstOrNull { it.id == request.requestedBy }?.avatarKey, 40.dp)
                     What(Modifier.weight(1f).padding(horizontal = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

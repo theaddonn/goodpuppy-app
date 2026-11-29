@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -60,6 +61,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -93,17 +100,27 @@ fun Screen(
     scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // A splash or an error has too little in it to need a frame.
-    if (!tabs && !(centered && bottom == null) && windowClass().wide) {
-        FramedScreen(bottom, onRefresh, banner, content)
-        return
-    }
+    // Stretched from the top of a big window to its bottom, a phone's screen would fall apart. A splash
+    // or an error has too little in it to need a frame. Both shapes are one tree: turning a phone must
+    // not take the keyboard from someone who is typing.
+    val framed = !tabs && !(centered && bottom == null) && windowClass().wide
     val pull = onRefresh?.let { rememberPullState(it) }
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
     BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
         val viewport = maxHeight
         val top = 24.dp + statusTop()
-        val end = (if (tabs) 100.dp else 32.dp) + navBottom()
+        val end = when {
+            tabs -> 100.dp
+            framed -> 24.dp
+            else -> 32.dp
+        } + navBottom()
+        val frame = if (framed) {
+            Modifier
+                .border(1.dp, colors.bd, RoundedCornerShape(32.dp))
+                .padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 24.dp)
+        } else {
+            Modifier.padding(bottom = if (bottom != null) 16.dp else 0.dp)
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -111,67 +128,18 @@ fun Screen(
                 .heightIn(min = viewport)
                 .padding(start = 24.dp, end = 24.dp, top = top, bottom = end),
             verticalArrangement = when {
+                framed -> Arrangement.Center
                 bottom != null -> Arrangement.SpaceBetween
                 centered -> Arrangement.Center
                 else -> Arrangement.Top
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier
-                    .widthIn(max = 432.dp)
-                    .fillMaxWidth()
-                    .padding(bottom = if (bottom != null) 16.dp else 0.dp),
-            ) {
+            Column(Modifier.widthIn(max = if (framed) 496.dp else 432.dp).fillMaxWidth().then(frame)) {
                 // Brings its own space below, so that it can open and close.
                 banner()
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-            }
-            if (bottom != null) {
-                Column(
-                    Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    content = bottom,
-                )
-            }
-        }
-        Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = statusTop(), bottom = end))
-        if (pull != null) PullIndicator(pull, top = statusTop())
-    }
-}
-
-/** Stretched from the top of a big window to its bottom, a phone's screen would fall apart. */
-@Composable
-private fun FramedScreen(
-    bottom: (@Composable ColumnScope.() -> Unit)?,
-    onRefresh: (suspend () -> Unit)?,
-    banner: @Composable () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val pull = onRefresh?.let { rememberPullState(it) }
-    val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
-    BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
-        val viewport = maxHeight
-        val scroll = rememberScrollState()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .heightIn(min = viewport)
-                .padding(start = 24.dp, end = 24.dp, top = 24.dp + statusTop(), bottom = 24.dp + navBottom()),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                Modifier
-                    .widthIn(max = 496.dp)
-                    .fillMaxWidth()
-                    .border(1.dp, colors.bd, RoundedCornerShape(32.dp))
-                    .padding(32.dp),
-            ) {
-                banner()
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-                if (bottom != null) {
+                if (framed && bottom != null) {
                     Column(
                         Modifier.fillMaxWidth().padding(top = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -179,8 +147,16 @@ private fun FramedScreen(
                     )
                 }
             }
+            if (!framed && bottom != null) {
+                Column(
+                    Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    content = bottom,
+                )
+            }
         }
-        Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        val clear = if (framed) Modifier else Modifier.padding(top = statusTop(), bottom = end)
+        Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().then(clear))
         if (pull != null) PullIndicator(pull, top = statusTop())
     }
 }
@@ -351,8 +327,21 @@ private fun SheetParts(
     // A desktop's keyboard is taken off the page underneath and kept in here while the sheet is open. Not
     // on phones: their return key and a closing sheet clear the focus to put the keyboard away.
     val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
     val kept = if (desktop) {
         Modifier
+            // Tab goes round in here: from the last thing on to the first, and back the other way.
+            .onKeyEvent {
+                if (it.type != KeyEventType.KeyDown || it.key != Key.Tab) return@onKeyEvent false
+                val on = if (it.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
+                val back = if (it.isShiftPressed) FocusDirection.Next else FocusDirection.Previous
+                // At an end, which the focus can't leave by: all the way back to the other one.
+                if (!manager.moveFocus(on)) {
+                    var steps = 0
+                    while (steps++ < 100 && manager.moveFocus(back)) Unit
+                }
+                true
+            }
             .focusRequester(focus)
             .focusProperties { onExit = { if (spec.open) cancelFocusChange() } }
             .focusGroup()
@@ -399,7 +388,8 @@ private fun BoxScope.DialogBody(
 ) {
     val c = colors
     val shape = RoundedCornerShape(24.dp)
-    Column(
+    val scroll = rememberScrollState()
+    Box(
         Modifier
             .align(Alignment.Center)
             .padding(24.dp)
@@ -414,19 +404,31 @@ private fun BoxScope.DialogBody(
             .background(c.bg, shape)
             .border(1.dp, c.bd, shape)
             .tap(feedback = null) {}
-            .then(kept)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-            .semantics { paneTitle = spec.title() },
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .then(kept),
     ) {
-        val column = this
-        inside {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Txt(spec.title(), font(20, 800, c.tx), Modifier.weight(1f))
-                IconButton(Icon.CLOSE, close, spec.onClose, size = 32.dp, tint = c.sub)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(24.dp)
+                .semantics { paneTitle = spec.title() },
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            val column = this
+            inside {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Txt(spec.title(), font(20, 800, c.tx), Modifier.weight(1f))
+                    IconButton(Icon.CLOSE, close, spec.onClose, size = 32.dp, tint = c.sub)
+                }
+                spec.content(column)
             }
-            spec.content(column)
+        }
+        // Says that there is more, in a low window.
+        Box(Modifier.matchParentSize()) {
+            Scrollbar(
+                scroll,
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 16.dp, horizontal = 4.dp),
+            )
         }
     }
 }
@@ -448,7 +450,19 @@ private fun BoxScope.BottomBody(
     val density = LocalDensity.current
     val far = with(density) { DISMISS.toPx() }
     val flick = with(density) { 800.dp.toPx() }
-    val drag = rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) }
+    val scroll = rememberScrollState()
+    val drag = rememberDraggableState { delta ->
+        var left = delta
+        // A sheet that has been pulled some way goes back up before anything scrolls.
+        if (pulled > 0f) {
+            val next = (pulled + left).coerceAtLeast(0f)
+            left -= next - pulled
+            pulled = next
+        }
+        // A drag on the head scrolls what is under it, and pulls the sheet only from its top.
+        if (left != 0f) left += scroll.dispatchRawDelta(-left)
+        if (left > 0f) pulled += left
+    }
     Column(
         Modifier
             .align(Alignment.BottomCenter)
@@ -459,32 +473,47 @@ private fun BoxScope.BottomBody(
             .background(c.bg, shape)
             .tap(feedback = null) {}
             .then(kept)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp + navBottom())
             .semantics { paneTitle = spec.title() },
-        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // The head is what the sheet is dragged by; the rest of it scrolls.
+        // The head stays put and is what the sheet is dragged by; what is under it scrolls.
         Column(
-            Modifier.fillMaxWidth().draggable(
-                drag,
-                Orientation.Vertical,
-                onDragStopped = { velocity ->
-                    // A flick counts only once the sheet has gone some way: it may throw away what was typed.
-                    if (pulled > far || (pulled > far / 3 && velocity > flick)) {
-                        spec.onClose()
-                    } else {
-                        animate(pulled, 0f) { value, _ -> pulled = value }
-                    }
-                },
-            ),
+            Modifier
+                .fillMaxWidth()
+                .draggable(
+                    drag,
+                    Orientation.Vertical,
+                    onDragStopped = { velocity ->
+                        // A flick counts only once the sheet has gone some way: it may throw away what was typed.
+                        if (pulled > far || (pulled > far / 3 && velocity > flick)) {
+                            spec.onClose()
+                        } else {
+                            animate(pulled, 0f) { value, _ -> pulled = value }
+                        }
+                    },
+                )
+                .padding(horizontal = 24.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 4.dp).background(c.bd, CircleShape))
             }
             Txt(spec.title(), font(20, 800, c.tx))
         }
-        val column = this
-        inside { spec.content(column) }
+        Box(Modifier.weight(1f, fill = false)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    // Inside what scrolls, so that the first field's focus ring isn't cut off.
+                    .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 24.dp + navBottom()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val column = this
+                inside { spec.content(column) }
+            }
+            // A low window on a desktop.
+            Box(Modifier.matchParentSize()) {
+                Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(4.dp))
+            }
+        }
     }
 }

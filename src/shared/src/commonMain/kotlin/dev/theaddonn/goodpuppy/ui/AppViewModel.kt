@@ -73,7 +73,10 @@ class AppViewModel(
 ) : ViewModel() {
     private val stack = mutableStateListOf<Route>(Route.Splash)
     val route: Route get() = stack.last()
-    val canGoBack: Boolean get() = stack.size > 1 || route.let { it is Route.Main && it.tab != "home" }
+    val canGoBack: Boolean get() = pageBehind || route.let { it is Route.Main && it.tab != "home" }
+
+    /** Whether there is a page under this one, which a tab other than the first doesn't count as. */
+    val pageBehind: Boolean get() = stack.size > 1
 
     /** How the last change of page should move. */
     var direction = Direction.FADE

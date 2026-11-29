@@ -205,6 +205,7 @@ internal val ZH = mapOf(
     "key_new" to "新建记录或奖励",
     "key_back" to "返回或关闭",
     "key_window" to "关闭窗口",
+    "key_ctrl" to "Ctrl",
     "notif_ios_hint" to "应用何时能在后台检查由 iPhone 决定：GoodPuppy 关闭时，通知可能延迟。",
     "links_open" to "在此打开 GoodPuppy 链接",
     "links_hint" to "在打开的页面上点按“添加链接”，并勾选 goodpuppy.app。",

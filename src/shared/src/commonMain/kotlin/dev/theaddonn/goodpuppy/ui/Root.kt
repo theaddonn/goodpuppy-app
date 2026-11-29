@@ -14,14 +14,20 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -142,11 +148,17 @@ private fun Themed(env: Env, palette: Palette, sheet: MutableState<SheetSpec?>) 
         LocalSheetHost provides sheet,
         LocalTextSelectionColors provides TextSelectionColors(palette.ac, palette.ac.copy(alpha = 0.35f)),
     ) {
-        AppBackHandler(enabled = vm.canGoBack, onBack = vm::back)
+        // A phone's back leaves a tab for the first one. Escape must not throw a desktop's user there.
+        val back = if (vm.graph.platform.desktop != null) vm.pageBehind else vm.canGoBack
+        AppBackHandler(enabled = back, onBack = vm::back)
         Box(Modifier.fillMaxSize().background(palette.bg).imePadding()) {
             Pages(env)
-            val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
+            // Keeps what scrolls from showing under the status bar. Beside a column of tabs the pages keep
+            // clear of it themselves, and the column reaches up under it in its own colour.
+            if (!(vm.route is Route.Main && windowClass().wide)) {
+                val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                Box(Modifier.fillMaxWidth().height(top).background(palette.bg))
+            }
             if (sheet.value?.open == true) {
                 DisposableEffect(vm) {
                     vm.modals++
@@ -219,6 +231,9 @@ private fun BoxScope.Toast(message: String) {
         visible = message.isNotEmpty(),
         modifier = Modifier
             .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
+            )
             .padding(start = 16.dp, end = 24.dp.takeIf { wide } ?: 16.dp)
             .padding(bottom = (if (wide) 24.dp else 96.dp) + navBottom()),
         enter = if (moving) {

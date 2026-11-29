@@ -3,22 +3,27 @@ package dev.theaddonn.goodpuppy.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,6 +47,7 @@ import dev.theaddonn.goodpuppy.ui.Field
 import dev.theaddonn.goodpuppy.ui.Grid
 import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Input
+import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Pane
@@ -350,6 +356,7 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit, point
         Pane(
             t["puppies_title"],
             subtitle = t["members_sub"],
+            width = 880.dp,
             onRefresh = env::refresh,
             banner = banner,
             actions = {
@@ -359,9 +366,18 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit, point
             scroll = scroll,
         ) {
             if (!owner) P(t["owners_only"], small = true)
-            // Narrower, and "Add or remove" takes two lines in German or Russian.
-            Grid(data.state.members, min = 300.dp, key = { it.id }) { member, modifier ->
-                MemberCard(env, data, member, points, modifier) { promoting = member }
+            // A line each, so that a small group fits on one screen.
+            BoxWithConstraints {
+                // A name, a balance and two things to do don't fit one narrow line in every language.
+                val stacked = maxWidth < 720.dp
+                Panel(gap = 0.dp, padding = 0.dp) {
+                    data.state.members.forEachIndexed { index, member ->
+                        key(member.id) {
+                            val divider = index < data.state.members.lastIndex
+                            MemberLine(env, data, member, points, stacked, divider) { promoting = member }
+                        }
+                    }
+                }
             }
         }
     } else {
@@ -401,35 +417,57 @@ fun PuppiesTab(env: Env, data: ServerData, banner: @Composable () -> Unit, point
 }
 
 @Composable
-private fun MemberCard(
+private fun MemberLine(
     env: Env,
     data: ServerData,
     member: Member,
     points: PointsForm,
-    modifier: Modifier,
+    /** What can be done goes under the name instead of beside it. */
+    stacked: Boolean,
+    divider: Boolean,
     onPromote: () -> Unit,
 ) {
     val t = env.t
     val puppy = member.role == ROLE_PUPPY
-    Panel(modifier, gap = 14.dp) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Avatar(member.avatarKey, 72.dp)
-            Txt(member.name, font(18, 800, colors.tx), Modifier.padding(top = 10.dp))
-            Txt(t.role(member.role), font(13, 600, colors.sub))
-            if (puppy) {
-                Chip(Modifier.padding(top = 10.dp)) { Pp(counted(member.balance), it, t.currency) }
+    val manage = puppy && data.isOwner
+    val line = colors.bd
+
+    @Composable
+    fun Actions() {
+        // Done once, if ever, and not what someone came here for: a link beside the daily button.
+        Link(t["promote"], onPromote, padding = 8.dp)
+        Btn(t["add_points"], { points.open(member.id) }, sm = true, enabled = data.isActive)
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                if (divider) {
+                    val y = size.height - 0.5.dp.toPx()
+                    val inset = 20.dp.toPx()
+                    drawLine(line, Offset(inset, y), Offset(size.width - inset, y), 1.dp.toPx())
+                }
             }
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(member.avatarKey, 44.dp)
+            TitleSmall(member.name, t.role(member.role), Modifier.weight(1f))
+            if (puppy) Chip { Pp(counted(member.balance), it, t.currency) }
+            if (manage && !stacked) Actions()
         }
-        if (puppy && data.isOwner) {
-            Spacer(Modifier.weight(1f))
-            Btn(
-                t["add_points"],
-                { points.open(member.id) },
+        if (manage && stacked) {
+            Row(
                 Modifier.fillMaxWidth(),
-                sm = true,
-                enabled = data.isActive,
-            )
-            Btn(t["promote"], onPromote, Modifier.fillMaxWidth(), ghost = true, sm = true)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { Actions() }
         }
     }
 }

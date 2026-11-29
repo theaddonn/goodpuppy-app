@@ -56,6 +56,15 @@ fun windowClass(): WindowClass {
     return current
 }
 
+/** What a page of a wide window has between its margins, up to [most]. */
+@Composable
+fun pageRoom(most: Dp): Dp {
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val side = if (windowClass() == WindowClass.EXPANDED) SIDEBAR else RAIL
+    return (with(density) { window.containerSize.width.toDp() } - side - 64.dp).coerceAtMost(most)
+}
+
 /** A phone on its side: wide enough for columns, but with no height to spare. */
 @Composable
 fun shortWindow(): Boolean {

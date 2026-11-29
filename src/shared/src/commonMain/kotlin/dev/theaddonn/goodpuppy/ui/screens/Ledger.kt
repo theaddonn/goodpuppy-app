@@ -49,9 +49,9 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.SearchField
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
-import dev.theaddonn.goodpuppy.ui.WindowClass
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.pageRoom
 import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -122,8 +122,7 @@ fun LedgerTab(
 ) {
     val t = env.t
     val vm = env.vm
-    val window = windowClass()
-    val wide = window.wide
+    val wide = windowClass().wide
     val scroll = rememberScrollState()
     val puppies = data.state.members.filter { it.role == ROLE_PUPPY }
     // Someone filtered for may have left since.
@@ -131,6 +130,8 @@ fun LedgerTab(
     val names = data.state.members.associate { it.id to it.name }
     val shown = filterLedger(data.ledger, chosen, { entryTitle(it, t) }) { names[it].orEmpty() }
 
+    // What the header has to give decides what fits in it, whatever the window's class.
+    val room = pageRoom(880.dp)
     val search = remember { FocusRequester() }
     PageEffect(vm.command) {
         if (vm.command == Command.SEARCH) {
@@ -172,8 +173,9 @@ fun LedgerTab(
             banner = banner,
             actions = {
                 RefreshButton(env)
-                if (data.ledger.isNotEmpty()) Search(Modifier.width(240.dp))
-                AddPoints(env, data, points, named = window == WindowClass.EXPANDED)
+                if (data.ledger.isNotEmpty()) Search(Modifier.width(if (room >= 560.dp) 240.dp else 180.dp))
+                // The button's words would leave the page's own name no room.
+                AddPoints(env, data, points, named = room >= 760.dp)
             },
             scroll = scroll,
         ) { Body() }
@@ -198,7 +200,7 @@ private fun AddPoints(env: Env, data: ServerData, points: PointsForm, named: Boo
     if (named) {
         Btn(text, { points.open(puppy) }, sm = true, enabled = data.isActive)
     } else {
-        IconButton(Icon.PLUS, text, { points.open(puppy) }, tint = colors.ghost, enabled = data.isActive)
+        IconButton(Icon.PLUS_MINUS, text, { points.open(puppy) }, tint = colors.ghost, enabled = data.isActive)
     }
 }
 
@@ -247,7 +249,7 @@ private fun Days(env: Env, data: ServerData, entries: List<LedgerEntry>, wide: B
                     if (wide) {
                         Panel(gap = 0.dp, padding = 0.dp) {
                             AnimatedItems(ofDay, { it.id }) { entry ->
-                                WideEntry(env, data, entry, divider = entry.id != ofDay.lastOrNull()?.id)
+                                WideEntry(env, data, entry, several, divider = entry.id != ofDay.lastOrNull()?.id)
                             }
                         }
                     } else {
@@ -268,13 +270,16 @@ private fun Days(env: Env, data: ServerData, entries: List<LedgerEntry>, wide: B
     }
 }
 
+/** [several] puppies are to be told apart; with one, its face on every row would say nothing. */
 @Composable
-private fun WideEntry(env: Env, data: ServerData, entry: LedgerEntry, divider: Boolean) {
+private fun WideEntry(env: Env, data: ServerData, entry: LedgerEntry, several: Boolean, divider: Boolean) {
     val who = data.state.members.firstOrNull { it.id == entry.puppy }
-    val small = listOf(who?.name ?: "—", clockTime(entry.created)).filterNot { it.isEmpty() }.joinToString(" · ")
+    val small = listOfNotNull((who?.name ?: "—").takeIf { several }, clockTime(entry.created))
+        .filterNot { it.isEmpty() }
+        .joinToString(" · ")
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Li(divider = divider) {
-            Avatar(who?.avatarKey, 34.dp)
+            if (several) Avatar(who?.avatarKey, 34.dp)
             TitleSmall(entryTitle(entry, env.t), small, Modifier.weight(1f), size = 15)
             Amount(entry)
         }

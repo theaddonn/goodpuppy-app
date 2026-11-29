@@ -205,6 +205,7 @@ internal val RU = mapOf(
     "key_new" to "Новая запись или награда",
     "key_back" to "Назад или закрыть",
     "key_window" to "Закрыть окно",
+    "key_ctrl" to "Ctrl",
     "notif_ios_hint" to "iPhone сам решает, когда приложению можно проверять в фоне: если GoodPuppy закрыт, уведомления могут приходить с опозданием.",
     "links_open" to "Открывать ссылки GoodPuppy здесь",
     "links_hint" to "На открывшемся экране нажми «Добавить ссылку» и отметь goodpuppy.app.",

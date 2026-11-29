@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -175,6 +177,9 @@ fun MainScreen(env: Env, tab: String) {
     val shift = with(LocalDensity.current) { 20.dp.roundToPx() }
     val order = tabs.map { it.id }
     val window = windowClass()
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     // Under a phone's notch and side buttons when it is on its side; the left is the sidebar's to keep off.
     val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(if (window.wide) WindowInsetsSides.Right else WindowInsetsSides.Horizontal)
@@ -212,7 +217,8 @@ fun MainScreen(env: Env, tab: String) {
                     }
                 }
             }
-            if (window == WindowClass.COMPACT) {
+            // A keyboard would carry the tabs up with it, over what is being typed into.
+            if (window == WindowClass.COMPACT && !typing) {
                 TabBar(tabs, current, vm::selectTab, Modifier.align(Alignment.BottomCenter))
             }
         }

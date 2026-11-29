@@ -205,6 +205,7 @@ internal val FR = mapOf(
     "key_new" to "Nouvelle entrée ou récompense",
     "key_back" to "Revenir ou fermer",
     "key_window" to "Fermer la fenêtre",
+    "key_ctrl" to "Ctrl",
     "notif_ios_hint" to "L’iPhone décide quand une app peut vérifier en arrière-plan : si GoodPuppy est fermée, les notifications peuvent arriver en retard.",
     "links_open" to "Ouvrir ici les liens GoodPuppy",
     "links_hint" to "Sur l’écran qui s’ouvre, touche « Ajouter un lien » et coche goodpuppy.app.",

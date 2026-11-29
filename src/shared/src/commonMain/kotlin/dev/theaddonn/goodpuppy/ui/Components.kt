@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,10 +78,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -257,6 +260,29 @@ private fun Modifier.focusRing(shown: Float, color: Color, radius: Dp): Modifier
     }
 }
 
+/**
+ * [value] as a text field wants it, with the caret after what is there already: a field that takes the focus
+ * by itself would otherwise be typed into from its start.
+ */
+@Composable
+internal fun rememberTyped(
+    value: String,
+    onChange: (String) -> Unit,
+): kotlin.Pair<TextFieldValue, (TextFieldValue) -> Unit> {
+    var held by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = held.copy(text = value)
+    SideEffect {
+        if (shown.selection != held.selection || shown.composition != held.composition) held = shown
+    }
+    var last by remember(value) { mutableStateOf(value) }
+    return shown to { next ->
+        held = next
+        val changed = next.text != last
+        last = next.text
+        if (changed) onChange(next.text)
+    }
+}
+
 @Composable
 fun Input(
     value: String,
@@ -287,9 +313,10 @@ fun Input(
         focus.clearFocus()
         onImeAction()
     }
+    val (typed, onTyped) = rememberTyped(value, onValueChange)
     BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(maxLength)) },
+        value = typed,
+        onValueChange = { onTyped(if (it.text.length > maxLength) it.copy(text = it.text.take(maxLength)) else it) },
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(requester)
@@ -452,6 +479,7 @@ fun Choice(
     Box(
         modifier
             .hand()
+            .returnable()
             .selectable(
                 selected = on,
                 interactionSource = remember { MutableInteractionSource() },
@@ -645,7 +673,7 @@ fun EmptySlot() {
 fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -> Unit) {
     val c = colors
     Row(
-        Modifier.hand().toggleable(
+        Modifier.hand().returnable().toggleable(
             value = checked,
             interactionSource = remember { MutableInteractionSource() },
             // Only shaded and ringed: the box itself is the answer to a finger.

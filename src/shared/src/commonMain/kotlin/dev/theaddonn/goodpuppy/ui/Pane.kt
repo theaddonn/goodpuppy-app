@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 /** The height of a [Pane]'s header, and of what stands level with it in the sidebar. */
 val HEADER = 76.dp
 
+/** [HEADER], or less on a phone on its side, which has no height to spare. */
+@Composable
+fun headerHeight(): Dp = if (shortWindow()) 56.dp else HEADER
+
 /** A hairline under something. */
 @Composable
 fun Modifier.ruledBelow(): Modifier {
@@ -51,7 +55,7 @@ private val PAGE = 1120.dp
 
 /**
  * A page of a wide window: a header with [title] and [actions] that stays put, and under it what scrolls,
- * in a column at most [width] wide. Headers and left edges are the same on every page, whatever its [width].
+ * in a column at most [width] wide. Every page starts at the same left edge, whatever its [width].
  */
 @Composable
 fun Pane(
@@ -69,10 +73,8 @@ fun Pane(
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
     val inner = Modifier.widthIn(max = PAGE + 64.dp).fillMaxWidth().padding(horizontal = 32.dp)
     Column(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxWidth().padding(top = statusTop()).height(HEADER).ruledBelow(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
+        val short = shortWindow()
+        Box(Modifier.fillMaxWidth().padding(top = statusTop()).height(headerHeight()).ruledBelow()) {
             Box(inner.fillMaxHeight()) {
                 // The actions end where the body does.
                 Row(
@@ -82,18 +84,16 @@ fun Pane(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Txt(title, font(22, 800, colors.tx), Modifier.semantics { heading() }, maxLines = 1)
-                        if (subtitle.isNotEmpty()) Txt(subtitle, font(13, 600, colors.sub), maxLines = 1)
+                        // Two lines where the actions leave it little room.
+                        if (subtitle.isNotEmpty() && !short) Txt(subtitle, font(13, 600, colors.sub), maxLines = 2)
                     }
                     actions()
                 }
             }
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(pulling), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(pulling)) {
             val viewport = maxHeight
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = viewport),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = viewport)) {
                 Column(inner.padding(top = 24.dp, bottom = 32.dp + navBottom())) {
                     Column(Modifier.widthIn(max = width).fillMaxWidth()) {
                         // Brings its own space below, so that it can open and close.
@@ -140,7 +140,11 @@ fun Panel(
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         if (title.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Txt(title, font(17, 800, colors.tx), Modifier.weight(1f).semantics { heading() })
                 action()
             }

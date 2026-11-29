@@ -205,6 +205,7 @@ internal val JA = mapOf(
     "key_new" to "新しい記録またはごほうび",
     "key_back" to "戻る・閉じる",
     "key_window" to "ウィンドウを閉じる",
+    "key_ctrl" to "Ctrl",
     "notif_ios_hint" to "バックグラウンドでの確認のタイミングはiPhoneが決めます。GoodPuppyを閉じていると、通知が遅れることがあります。",
     "links_open" to "GoodPuppyのリンクをここで開く",
     "links_hint" to "次の画面で「リンクを追加」をタップし、goodpuppy.appを選んでください。",

@@ -48,7 +48,6 @@ import dev.theaddonn.goodpuppy.data.ServerData
 import dev.theaddonn.goodpuppy.ui.Avatar
 import dev.theaddonn.goodpuppy.ui.Badge
 import dev.theaddonn.goodpuppy.ui.Env
-import dev.theaddonn.goodpuppy.ui.HEADER
 import dev.theaddonn.goodpuppy.ui.Icon
 import dev.theaddonn.goodpuppy.ui.IconButton
 import dev.theaddonn.goodpuppy.ui.LocalDesktop
@@ -62,10 +61,12 @@ import dev.theaddonn.goodpuppy.ui.Tab
 import dev.theaddonn.goodpuppy.ui.TabIcon
 import dev.theaddonn.goodpuppy.ui.TabItem
 import dev.theaddonn.goodpuppy.ui.TitleSmall
+import dev.theaddonn.goodpuppy.ui.Tooltip
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.headerHeight
 import dev.theaddonn.goodpuppy.ui.ruledBelow
 import dev.theaddonn.goodpuppy.ui.shortWindow
 import dev.theaddonn.goodpuppy.ui.statusTop
@@ -99,7 +100,7 @@ private fun Mark(size: Int) {
 }
 
 /** How a desktop's keys are written. */
-private fun Env.keys(key: String) = (if (graph.platform.name == "macOS") "⌘" else "Ctrl+") + key
+internal fun Env.keys(key: String) = (if (graph.platform.name == "macOS") "⌘" else t["key_ctrl"] + "+") + key
 
 /**
  * The tabs, the group's members and who is signed in, as a computer's apps keep them: always there, to the
@@ -121,7 +122,7 @@ internal fun Sidebar(
     // The width after the insets: a notch adds to the column rather than eating into it.
     Column(Modifier.fillMaxHeight().side().width(SIDEBAR)) {
         Row(
-            Modifier.fillMaxWidth().height(HEADER).ruledBelow().padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().height(headerHeight()).ruledBelow().padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -231,9 +232,6 @@ private fun Me(env: Env, data: ServerData, settings: Tab, on: Boolean) {
     val c = colors
     val line = c.bd
     val back = if (on) c.chip else c.card
-    val pointer = remember { MutableInteractionSource() }
-    val hovered by pointer.collectIsHoveredAsState()
-    val desktop = LocalDesktop.current
     val name = env.user?.name.orEmpty()
     Box(
         Modifier
@@ -244,25 +242,29 @@ private fun Me(env: Env, data: ServerData, settings: Tab, on: Boolean) {
             }
             .padding(12.dp),
     ) {
-        // Marked like the rows above it when the settings are open.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .hoverable(pointer)
-                .tap(role = Role.Tab, feedback = PressFeedback.Row) { env.vm.selectTab(SETTINGS) }
-                .background(back, RoundedCornerShape(12.dp))
-                .semantics {
-                    selected = on
-                    contentDescription = "$name, ${settings.label}"
+        // Its key is a tooltip: written into the box, it would push a long name onto a second line.
+        Tooltip("${settings.label} (${env.keys(",")})") {
+            // Marked like the rows above it when the settings are open.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .tap(role = Role.Tab, feedback = PressFeedback.Row) { env.vm.selectTab(SETTINGS) }
+                    .background(back, RoundedCornerShape(12.dp))
+                    .semantics {
+                        selected = on
+                        contentDescription = "$name, ${settings.label}"
+                    }
+                    .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(env.user?.avatarKey, 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Txt(name, font(15, 700, c.tx), maxLines = 1)
+                    data.state.role?.let { Txt(env.t.role(it), font(13, 600, c.sub), maxLines = 1) }
                 }
-                .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Avatar(env.user?.avatarKey, 40.dp)
-            TitleSmall(name, data.state.role?.let { env.t.role(it) }.orEmpty(), Modifier.weight(1f), size = 15)
-            if (desktop && hovered) Txt(env.keys(","), font(12, 700, c.ph), maxLines = 1)
-            TabIcon(SETTINGS, filled = on, tint = if (on) c.ghost else c.tx, behind = back)
+                TabIcon(SETTINGS, filled = on, tint = if (on) c.ghost else c.tx, behind = back)
+            }
         }
     }
 }

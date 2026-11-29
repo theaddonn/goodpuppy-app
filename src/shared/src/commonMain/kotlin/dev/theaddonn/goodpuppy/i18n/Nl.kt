@@ -205,6 +205,7 @@ internal val NL = mapOf(
     "key_new" to "Nieuwe invoer of beloning",
     "key_back" to "Terug of sluiten",
     "key_window" to "Venster sluiten",
+    "key_ctrl" to "Ctrl",
     "notif_ios_hint" to "De iPhone bepaalt wanneer een app op de achtergrond mag kijken: is GoodPuppy gesloten, dan kunnen meldingen laat komen.",
     "links_open" to "GoodPuppy-links hier openen",
     "links_hint" to "Tik op het scherm dat opent op ‘Link toevoegen’ en vink goodpuppy.app aan.",

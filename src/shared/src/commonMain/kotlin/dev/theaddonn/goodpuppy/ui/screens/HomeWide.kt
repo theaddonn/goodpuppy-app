@@ -97,7 +97,11 @@ private fun ColumnScope.Doing(env: Env, data: ServerData, points: PointsForm) {
         // Its space below is its own, so that nothing is left behind when it closes.
         Column {
             CollapseValue(data.requests.ifEmpty { null }) {
-                PendingRequests(env, data, it, Modifier.padding(bottom = 20.dp), beside = true)
+                // In a narrow column, answers beside what is asked would crush it.
+                BoxWithConstraints {
+                    val beside = maxWidth >= 460.dp
+                    PendingRequests(env, data, it, Modifier.padding(bottom = 20.dp), beside = beside, gap = 12.dp)
+                }
             }
             val unlisted = data.requests.isEmpty() || Part.REQUESTS in data.missing
             CollapseValue(state.pending.takeIf { it > 0 && unlisted }) {
@@ -113,27 +117,29 @@ private fun ColumnScope.Doing(env: Env, data: ServerData, points: PointsForm) {
         }
     } else {
         Column {
-            Row(
+            Column(
                 Modifier.fillMaxWidth().background(colors.balbg, RoundedCornerShape(28.dp)).padding(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    P(t["your_points"], color = colors.baltx)
-                    Txt(counted(state.balance).toString(), font(64, 800, colors.baltx, 1f))
-                    CollapseValue(state.pending.takeIf { it > 0 }) { P(pendingText(env, it), color = colors.baltx) }
-                }
-                Avatar(env.user?.avatarKey, 72.dp)
+                P(t["your_points"], color = colors.baltx)
+                Txt(counted(state.balance).toString(), font(64, 800, colors.baltx, 1f))
+                CollapseValue(state.pending.takeIf { it > 0 }) { P(pendingText(env, it), color = colors.baltx) }
             }
             CollapseValue(data.requests.ifEmpty { null }) {
-                PendingRequests(env, data, it, Modifier.padding(top = 20.dp))
+                PendingRequests(env, data, it, Modifier.padding(top = 20.dp), gap = 12.dp)
             }
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // A gap: a long heading would run into the link.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Section(t["tab_shop"], Modifier.weight(1f))
-            Link(t["see_all"], { env.vm.selectTab("shop") }, padding = 6.dp)
+            Link(t["see_all"], { env.vm.selectTab("shop") }, padding = 0.dp)
         }
         val rewards = data.rewards.filter { it.active }.take(6)
         if (rewards.isEmpty()) {
@@ -155,7 +161,12 @@ private fun ColumnScope.Seen(env: Env, data: ServerData) {
     val seeAll = @Composable { Link(t["see_all"], { env.vm.selectTab("ledger") }, padding = 0.dp) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (data.isOwner) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // A gap: a long heading would run into the link.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Section(t["last_moves"], Modifier.weight(1f))
                 seeAll()
             }
@@ -201,22 +212,16 @@ internal fun BalanceCard(env: Env, data: ServerData, puppy: Member, points: Poin
                 Paw(22.dp, colors.sub)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Btn(
-                "+ " + t["add"],
-                { points.open(puppy.id, 1) },
-                Modifier.weight(1f),
-                sm = true,
-                enabled = data.isActive,
-            )
+        // No wider than their words: a puppy's buttons mustn't outweigh the answer someone is waiting for.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             Btn(
                 "− " + t["subtract"],
                 { points.open(puppy.id, -1) },
-                Modifier.weight(1f),
                 ghost = true,
                 sm = true,
                 enabled = data.isActive,
             )
+            Btn("+ " + t["add"], { points.open(puppy.id, 1) }, sm = true, enabled = data.isActive)
         }
     }
 }

@@ -85,6 +85,7 @@ import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.pageTransition
 import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
+import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -98,7 +99,9 @@ fun cleanCode(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in 
 
 @Composable
 private fun Hero(size: Dp, top: Dp, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(top = top), contentAlignment = Alignment.Center) {
+    // The frame of a wide window already keeps it off the top.
+    val above = if (windowClass().wide) 0.dp else top
+    Box(Modifier.fillMaxWidth().padding(top = above), contentAlignment = Alignment.Center) {
         Box(
             Modifier.popIn(0.6f, bounce = true).size(size).clip(CircleShape).background(colors.pk),
             contentAlignment = Alignment.Center,

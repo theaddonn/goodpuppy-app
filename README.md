@@ -2,7 +2,7 @@
 
 <h1 align="center">GoodPuppy for Android and iOS</h1>
 
-<p align="center">An unofficial <a href="https://goodpuppy.app">goodpuppy.app</a> client with notifications.</p>
+<p align="center">An unofficial <a href="https://goodpuppy.app">goodpuppy.app</a> client.</p>
 
 ## Install
 

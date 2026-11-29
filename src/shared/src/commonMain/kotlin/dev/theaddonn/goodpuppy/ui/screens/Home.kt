@@ -335,7 +335,9 @@ fun HomeTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     }
 }
 
-private fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
+internal fun pendingText(env: Env, n: Int) = if (n == 1) env.t["pending_one"] else env.t("pending_many", "n" to n)
+
+private const val DECIDING = "decide"
 
 /** Redemptions waiting for an owner; the requester may withdraw theirs. */
 @Composable
@@ -343,7 +345,10 @@ private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemptio
     val t = env.t
     val vm = env.vm
 
-    fun decide(id: String, action: String) = vm.request {
+    // One decision at a time: the list closes up after each, putting the next buttons under the finger.
+    val deciding = vm.isSending(DECIDING)
+
+    fun decide(id: String, action: String) = vm.once(DECIDING) {
         env.graph.engine.act(own = { it.concerns(id) }) { api ->
             api.action(
                 "redemptions/decide",
@@ -372,10 +377,10 @@ private fun PendingRequests(env: Env, data: ServerData, requests: List<Redemptio
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (data.isOwner) {
-                        Btn(t["reject"], { decide(request.id, "reject") }, ghost = true, sm = true)
-                        Btn(t["approve"], { decide(request.id, "approve") }, sm = true)
+                        Btn(t["reject"], { decide(request.id, "reject") }, ghost = true, sm = true, enabled = !deciding)
+                        Btn(t["approve"], { decide(request.id, "approve") }, sm = true, enabled = !deciding)
                     } else if (request.requestedBy == env.myId) {
-                        Btn(t["cancel"], { decide(request.id, "cancel") }, ghost = true, sm = true)
+                        Btn(t["cancel"], { decide(request.id, "cancel") }, ghost = true, sm = true, enabled = !deciding)
                     }
                 }
             }

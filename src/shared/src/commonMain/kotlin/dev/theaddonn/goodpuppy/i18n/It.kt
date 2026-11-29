@@ -166,6 +166,8 @@ internal val IT = mapOf(
     "adult_b" to "e l’",
     "privacy_word" to "informativa sulla privacy",
     "account_section" to "Account",
+    "redeem_confirm" to "Riscattare «{reward}» per {n} {pp}?",
+    "redeem_again" to "Hai già chiesto «{reward}». Chiederlo di nuovo per {n} {pp}?",
     "names_title" to "Valuta e nomi dei ruoli",
     "role_owner_hint" to "Assegna {pp}, gestisce il negozio e approva i riscatti.",
     "role_puppy_hint" to "Guadagna {pp} e li riscatta per avere ricompense.",

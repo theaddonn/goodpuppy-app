@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +42,9 @@ import dev.theaddonn.goodpuppy.ui.Screen
 import dev.theaddonn.goodpuppy.ui.Sheet
 import dev.theaddonn.goodpuppy.ui.TitleSmall
 import dev.theaddonn.goodpuppy.ui.Txt
+import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.counted
+import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.latest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -80,6 +84,8 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
     var draft by remember { mutableStateOf<Draft?>(null) }
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // The reward someone is being asked whether to redeem.
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val rewards = if (owner) data.rewards else data.rewards.filter { it.active }
 
     fun save() {
@@ -115,7 +121,11 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
         draft = null
     }
 
-    fun redeem(reward: Reward) = vm.request {
+    fun redeemKey(reward: Reward) = "redeem:" + reward.id
+
+    fun waiting(reward: Reward) = data.requests.count { it.requestedBy == env.myId && it.isFor(reward) }
+
+    fun redeem(reward: Reward) = vm.once(redeemKey(reward)) {
         env.graph.engine.act(own = { it is Event.Points && it.entry.type != "manual" && it.forMe }) {
             it.action("redemptions/request", buildJsonObject { put("reward_id", reward.id) })
         }
@@ -147,7 +157,11 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
             AnimatedItems(rewards, { it.id }, gap = 12.dp) { reward ->
                 Cd {
                     val note = reward.description + if (reward.active) "" else " · " + t["inactive"]
-                    TitleSmall(reward.title, note, Modifier.weight(1f).padding(end = 12.dp))
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        TitleSmall(reward.title, note)
+                        val waiting = if (owner) 0 else waiting(reward)
+                        if (waiting > 0) Txt(pendingText(env, waiting), font(13, 800, colors.sub))
+                    }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip { Pp(reward.cost, it, t.currency) }
                         if (owner) {
@@ -156,9 +170,9 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                             val short = reward.cost - balance
                             Btn(
                                 t["canjear"],
-                                { redeem(reward) },
+                                { asking = reward.id },
                                 sm = true,
-                                enabled = data.isActive && short <= 0,
+                                enabled = data.isActive && short <= 0 && !vm.isSending(redeemKey(reward)),
                                 content = if (short <= 0) {
                                     null
                                 } else {
@@ -222,6 +236,18 @@ fun ShopTab(env: Env, data: ServerData, banner: @Composable () -> Unit) {
                 Btn(t["delete"], { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true)
             }
         }
+    }
+
+    LaunchedEffect(rewards) { if (rewards.none { it.id == asking }) asking = null }
+    // Looked up afresh: the price may change, or the reward go, while the question is up.
+    rewards.firstOrNull { it.id == asking }?.let { reward ->
+        val question = if (waiting(reward) > 0) "redeem_again" else "redeem_confirm"
+        Confirm(
+            env,
+            t(question, "reward" to reward.title, "n" to reward.cost),
+            onDismiss = { asking = null },
+            confirm = t["canjear"],
+        ) { redeem(reward) }
     }
 
     if (confirmDelete) {

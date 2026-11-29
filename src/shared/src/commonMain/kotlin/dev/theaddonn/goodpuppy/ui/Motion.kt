@@ -292,7 +292,8 @@ fun Collapse(visible: Boolean, fade: Boolean = true, content: @Composable () -> 
 @Composable
 fun <T : Any> CollapseValue(value: T?, content: @Composable (T) -> Unit) {
     val shown = latest(value)
-    Collapse(value != null) { shown?.let { content(it) } }
+    // On its way out it is only there to be seen: a second press must not reach its buttons.
+    Collapse(value != null) { shown?.let { Box(Modifier.inert(value == null)) { content(it) } } }
 }
 
 internal data class Slot<T>(val key: Any, val item: T, val present: Boolean)

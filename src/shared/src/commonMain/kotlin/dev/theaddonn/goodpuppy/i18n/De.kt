@@ -166,6 +166,8 @@ internal val DE = mapOf(
     "adult_b" to "und die",
     "privacy_word" to "Datenschutzerklärung",
     "account_section" to "Konto",
+    "redeem_confirm" to "„{reward}“ für {n} {pp} einlösen?",
+    "redeem_again" to "Du hast „{reward}“ schon angefragt. Noch einmal für {n} {pp} anfragen?",
     "names_title" to "Währung und Rollennamen",
     "role_owner_hint" to "Vergibt {pp}, pflegt den Shop und gibt Einlösungen frei.",
     "role_puppy_hint" to "Sammelt {pp} und löst sie für Belohnungen ein.",

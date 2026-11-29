@@ -196,6 +196,24 @@ class AppViewModel(
         }
     }
 
+    /** Changes on their way to the server. Kept here: leaving a screen must not allow a second one. */
+    private val sending = mutableStateListOf<String>()
+
+    fun isSending(key: String): Boolean = key in sending
+
+    /** [request], unless one with the same [key] is still on its way. */
+    fun once(key: String, block: suspend CoroutineScope.() -> Unit) {
+        if (key in sending) return
+        sending.add(key)
+        request {
+            try {
+                block()
+            } finally {
+                sending.remove(key)
+            }
+        }
+    }
+
     fun chooseLanguage(lang: String) {
         graph.prefs.updateSettings { it.copy(lang = lang, langChosen = true) }
         graph.notifier.setUp(graph.engine.data.value?.state)

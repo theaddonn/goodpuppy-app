@@ -16,7 +16,14 @@ import androidx.compose.ui.window.Dialog
 
 /** Stands in for the browser's confirm() dialog, in the app's own colors. */
 @Composable
-fun Confirm(env: Env, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun Confirm(
+    env: Env,
+    message: String,
+    onDismiss: () -> Unit,
+    /** What the button that goes ahead says. */
+    confirm: String = env.t["ok"],
+    onConfirm: () -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -33,7 +40,7 @@ fun Confirm(env: Env, message: String, onDismiss: () -> Unit, onConfirm: () -> U
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
             ) {
                 Btn(env.t["cancel"], onDismiss, ghost = true, sm = true)
-                Btn(env.t["ok"], {
+                Btn(confirm, {
                     onDismiss()
                     onConfirm()
                 }, sm = true)

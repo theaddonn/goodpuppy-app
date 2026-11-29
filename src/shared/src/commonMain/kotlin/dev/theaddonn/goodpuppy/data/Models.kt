@@ -3,6 +3,7 @@ package dev.theaddonn.goodpuppy.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 import kotlin.time.Instant
 
 /** Lenient on purpose: PocketBase records carry many fields we don't need. */
@@ -93,7 +94,13 @@ data class Redemption(
     @SerialName("reward_title") val rewardTitle: String = "",
     val cost: Int = 0,
     val created: String = "",
-)
+    /** Id of the reward asked for. Only the mock is known to send it. */
+    val reward: String = "",
+) {
+    /** Whether this asks for [wanted]: by id, or by title and price where the server sends no id. */
+    fun isFor(wanted: Reward): Boolean =
+        if (reward.isNotEmpty()) reward == wanted.id else rewardTitle == wanted.title && abs(cost) == wanted.cost
+}
 
 @Serializable
 data class Page<T>(val items: List<T> = emptyList())

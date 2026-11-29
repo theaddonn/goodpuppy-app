@@ -166,6 +166,8 @@ internal val ZH = mapOf(
     "adult_b" to "和",
     "privacy_word" to "隐私政策",
     "account_section" to "账号",
+    "redeem_confirm" to "用 {n} {pp} 兑换“{reward}”？",
+    "redeem_again" to "你已经申请过“{reward}”。要再用 {n} {pp} 申请一次吗？",
     "names_title" to "货币与身份名称",
     "role_owner_hint" to "发放 {pp}、管理商店并批准兑换。",
     "role_puppy_hint" to "赚取 {pp}，并用它兑换奖励。",

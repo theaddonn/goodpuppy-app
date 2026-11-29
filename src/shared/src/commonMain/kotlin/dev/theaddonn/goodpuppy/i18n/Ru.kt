@@ -166,6 +166,8 @@ internal val RU = mapOf(
     "adult_b" to "и",
     "privacy_word" to "политику конфиденциальности",
     "account_section" to "Аккаунт",
+    "redeem_confirm" to "Обменять {n} {pp} на «{reward}»?",
+    "redeem_again" to "Запрос на «{reward}» уже отправлен. Отправить ещё один за {n} {pp}?",
     "names_title" to "Валюта и названия ролей",
     "role_owner_hint" to "Начисляет {pp}, ведёт магазин и одобряет обмены.",
     "role_puppy_hint" to "Зарабатывает {pp} и обменивает их на награды.",

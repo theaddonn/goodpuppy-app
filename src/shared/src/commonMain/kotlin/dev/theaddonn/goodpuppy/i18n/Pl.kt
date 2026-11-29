@@ -166,6 +166,8 @@ internal val PL = mapOf(
     "adult_b" to "oraz",
     "privacy_word" to "politykę prywatności",
     "account_section" to "Konto",
+    "redeem_confirm" to "Wymienić {n} {pp} na „{reward}”?",
+    "redeem_again" to "„{reward}” już czeka na zatwierdzenie. Poprosić ponownie za {n} {pp}?",
     "names_title" to "Waluta i nazwy ról",
     "role_owner_hint" to "Przyznaje {pp}, prowadzi sklep i zatwierdza wymiany.",
     "role_puppy_hint" to "Zbiera {pp} i wymienia je na nagrody.",

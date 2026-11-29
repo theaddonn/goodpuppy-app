@@ -166,6 +166,8 @@ internal val PT = mapOf(
     "adult_b" to "e a",
     "privacy_word" to "política de privacidade",
     "account_section" to "Conta",
+    "redeem_confirm" to "Resgatar “{reward}” por {n} {pp}?",
+    "redeem_again" to "Você já pediu “{reward}”. Pedir de novo por {n} {pp}?",
     "names_title" to "Moeda e nomes dos papéis",
     "role_owner_hint" to "Dá {pp}, cuida da loja e aprova os resgates.",
     "role_puppy_hint" to "Ganha {pp} e troca por recompensas.",

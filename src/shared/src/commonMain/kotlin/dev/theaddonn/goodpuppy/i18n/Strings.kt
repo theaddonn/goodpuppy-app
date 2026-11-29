@@ -235,6 +235,8 @@ class Strings(lang: String, private val pair: Pair? = null) {
             "privacy_word" to "política de privacidad",
             // App only
             "account_section" to "Cuenta",
+            "redeem_confirm" to "¿Canjear «{reward}» por {n} {pp}?",
+            "redeem_again" to "Ya pediste «{reward}». ¿Pedirlo otra vez por {n} {pp}?",
             "names_title" to "Moneda y nombres de roles",
             "role_owner_hint" to "Da {pp}, gestiona la tienda y aprueba los canjes.",
             "role_puppy_hint" to "Gana {pp} y los canjea por recompensas.",
@@ -445,6 +447,8 @@ class Strings(lang: String, private val pair: Pair? = null) {
             "privacy_word" to "privacy policy",
             // App only
             "account_section" to "Account",
+            "redeem_confirm" to "Redeem “{reward}” for {n} {pp}?",
+            "redeem_again" to "You already asked for “{reward}”. Ask again for {n} {pp}?",
             "names_title" to "Currency and role names",
             "role_owner_hint" to "Gives {pp}, runs the shop and approves redemptions.",
             "role_puppy_hint" to "Earns {pp} and redeems them for rewards.",

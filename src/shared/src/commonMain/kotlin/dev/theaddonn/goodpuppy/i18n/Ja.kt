@@ -166,6 +166,8 @@ internal val JA = mapOf(
     "adult_b" to "と",
     "privacy_word" to "プライバシーポリシー",
     "account_section" to "アカウント",
+    "redeem_confirm" to "{n} {pp}で「{reward}」と交換しますか？",
+    "redeem_again" to "「{reward}」はすでに申請しています。{n} {pp}でもう一度申請しますか？",
     "names_title" to "通貨と役割の名前",
     "role_owner_hint" to "{pp}を付与し、ショップを管理して、交換を承認します。",
     "role_puppy_hint" to "{pp}を貯めて、ごほうびと交換します。",

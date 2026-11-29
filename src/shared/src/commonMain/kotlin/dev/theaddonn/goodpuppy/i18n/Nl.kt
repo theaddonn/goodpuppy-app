@@ -166,6 +166,8 @@ internal val NL = mapOf(
     "adult_b" to "en het",
     "privacy_word" to "privacybeleid",
     "account_section" to "Account",
+    "redeem_confirm" to "‘{reward}’ inwisselen voor {n} {pp}?",
+    "redeem_again" to "Je hebt ‘{reward}’ al aangevraagd. Nog een keer aanvragen voor {n} {pp}?",
     "names_title" to "Munt en rolnamen",
     "role_owner_hint" to "Geeft {pp}, beheert de winkel en keurt inwisselingen goed.",
     "role_puppy_hint" to "Verdient {pp} en wisselt ze in voor beloningen.",

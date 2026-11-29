@@ -166,6 +166,8 @@ internal val FR = mapOf(
     "adult_b" to "et la",
     "privacy_word" to "politique de confidentialité",
     "account_section" to "Compte",
+    "redeem_confirm" to "Échanger « {reward} » contre {n} {pp} ?",
+    "redeem_again" to "Tu as déjà demandé « {reward} ». Redemander pour {n} {pp} ?",
     "names_title" to "Monnaie et noms des rôles",
     "role_owner_hint" to "Donne des {pp}, gère la boutique et approuve les échanges.",
     "role_puppy_hint" to "Gagne des {pp} et les échange contre des récompenses.",

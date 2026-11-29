@@ -73,6 +73,23 @@ python3 -I tools/mock-server/server.py --port 8090
 
 Add `-Pgoodpuppy.minifyDebug` to check the shrunk build. Only debug builds may use plain HTTP.
 
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+`type(optional scope): summary`, for example `fix(notify): retry a failed status lookup`.
+
+| Type | For |
+|---|---|
+| `feat` | Something new for the user |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `refactor` | Restructuring without a change in behaviour |
+| `test` | Tests only |
+| `build` | Gradle, dependencies, signing |
+| `chore` | Anything else |
+
+Mark a breaking change with `!` after the type, as in `feat!: …`.
+
 ## How it's put together
 
 | Path | Contents |
@@ -85,9 +102,9 @@ Add `-Pgoodpuppy.minifyDebug` to check the shrunk build. Only debug builds may u
 ## Known limits
 
 - The API is undocumented and was read from the website's JavaScript. Against the real server, sign-in, token
-  refresh, state, ledger and the realtime subscription were checked **read-only, as a Puppy**. Everything that
-  changes data, and the shape of a redemption or reward record, was only tested against the mock. A site update can
-  break the app.
+  refresh, home, ledger, shop, settings and the realtime stream (including reconnecting) were checked **read-only,
+  as a Puppy**. Everything that changes data, and the shape of a redemption or reward record, was only tested against
+  the mock. A site update can break the app.
 - The site's proxy cuts an idle realtime stream after about two minutes; the app reconnects and re-reads.
 - Only tried on an emulator. In particular, how quickly instant notifications arrive while a real phone sleeps
   is unmeasured.

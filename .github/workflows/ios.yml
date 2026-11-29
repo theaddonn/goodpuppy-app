@@ -1,8 +1,10 @@
 name: iOS
 
-# Builds the unsigned .ipa for sideloading. By hand only: macOS minutes cost ten times as much.
+# Builds the unsigned .ipa for sideloading: by hand, and as part of a release.
 on:
   workflow_dispatch:
+  # release.yml builds the .ipa with this.
+  workflow_call:
 
 permissions:
   contents: read

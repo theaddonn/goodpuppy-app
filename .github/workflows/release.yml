@@ -1,0 +1,110 @@
+name: Release
+
+# Push a tag like v1.0.0 to build, sign and publish a release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -qF "versionName = \"$version\"" src/androidApp/build.gradle.kts
+          grep -qF "MARKETING_VERSION: \"$version\"" src/iosApp/project.yml
+          grep -qF "APP_VERSION = \"$version\"" src/shared/src/commonMain/kotlin/dev/theaddonn/goodpuppy/Graph.kt
+
+      - name: Block the real server
+        run: bash tools/ci/block-real-server.sh
+
+      # No Gradle cache here: nothing from a build that holds the signing key is kept.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Start the mock server
+        run: bash tools/ci/start-mock.sh "$RUNNER_TEMP/mock-server.log"
+
+      # Before the signing key exists on this machine.
+      - name: Test
+        env:
+          GP_MOCK_URL: http://127.0.0.1:8090
+        run: ./gradlew :shared:testAndroidHostTest
+
+      - name: Build the signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/keystore.properties"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          printf '%s\n' "storeFile=$RUNNER_TEMP/release.jks" "storePassword=$KEYSTORE_PASSWORD" \
+            "keyAlias=$KEY_ALIAS" "keyPassword=$KEY_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+          ./gradlew :androidApp:assembleRelease "-Pgoodpuppy.keystoreProperties=$RUNNER_TEMP/keystore.properties"
+
+      # An APK signed with any other key could not update an installed app.
+      - name: Check the signature
+        run: |
+          apk=src/androidApp/build/outputs/apk/release/androidApp-release.apk
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" |
+            grep -i 8a9e688e204059e177e19a8b092595c89b8510f594d2fcf5d697445141098357
+          cp "$apk" "GoodPuppy-${GITHUB_REF_NAME#v}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: GoodPuppy-*.apk
+          if-no-files-found: error
+
+  ios:
+    # After Android, so that a broken release costs no macOS time.
+    needs: android
+    uses: ./.github/workflows/ios.yml
+
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+      - uses: actions/download-artifact@v8
+        with:
+          name: GoodPuppy-unsigned-ipa
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          mv GoodPuppy-unsigned.ipa "GoodPuppy-$version-unsigned.ipa"
+          sha256sum "GoodPuppy-$version.apk" "GoodPuppy-$version-unsigned.ipa" > SHA256SUMS
+          cat > notes.md <<NOTES
+          An unofficial client for goodpuppy.app, not made or endorsed by the site.
+
+          - **Android 8+:** install \`GoodPuppy-$version.apk\`.
+          - **iOS 15+:** sideload \`GoodPuppy-$version-unsigned.ipa\`, for example with Sideloadly or AltStore.
+            iOS decides when the app may check in the background, so notifications can be hours late.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GoodPuppy $version" --notes-file notes.md \
+            "GoodPuppy-$version.apk" "GoodPuppy-$version-unsigned.ipa" SHA256SUMS

@@ -11,7 +11,7 @@ Read these first:
   Develop and test against `tools/mock-server`. Signing in to the real site, even read-only, needs the owner's
   say-so each time.
 - Commit and push finished changes, with [Conventional Commits](CONTRIBUTING.md#commits) messages.
-- Keep the repository private.
+- The repository is public. Never commit secrets, real account data or anything taken from a real account.
 - The release keystore in `~/.config/goodpuppy-android/` is the only copy. Don't move, replace or commit it.
 - Updates must keep people signed in. Don't change the Android application id, the preferences file `goodpuppy`
   and its keys, or the class names of the worker, service and receivers.

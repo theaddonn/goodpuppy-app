@@ -6,10 +6,10 @@
 
 ## Install
 
-- **Android 8+:** install the release APK ([build it](CONTRIBUTING.md#build)).
-- **iOS 15+:** sideload the `GoodPuppy-unsigned-ipa` artifact of an *iOS* run (*Actions → iOS → Run workflow*), for example
-  with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). With a free Apple ID, re-sign it
-  every 7 days. iOS checks for news only when it chooses to, so notifications can be hours late.
+- **Android 8+:** install the APK from the [latest release](../../releases/latest).
+- **iOS 15+:** sideload the `.ipa` from the [latest release](../../releases/latest), for example with
+  [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). With a free Apple ID, re-sign it every
+  7 days. iOS checks for news only when it chooses to, so notifications can be hours late.
 
 ## Develop
 

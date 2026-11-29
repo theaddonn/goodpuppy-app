@@ -42,9 +42,17 @@ with `shellcheck` if it is installed.
 |---|---|---|
 | `lint.yml` | Every push and pull request | `tools/lint.sh` |
 | `android.yml` | Every push and pull request | Tests against the mock, debug APK; blocks goodpuppy.app on the runner |
-| `ios.yml` | By hand only (*Run workflow*) | The unsigned `.ipa` |
+| `ios.yml` | By hand (*Run workflow*), and for releases | The unsigned `.ipa` |
+| `release.yml` | A pushed `v*` tag | Tests, signed APK, unsigned `.ipa`, GitHub release |
 
-macOS minutes cost ten times as much as Linux ones on a private repository.
+## Releasing
+
+1. Set the new version in `src/androidApp/build.gradle.kts` (`versionName`, and raise `versionCode`),
+   `src/iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and `APP_VERSION` in `Graph.kt`.
+2. Commit, push, then `git tag v1.2.3 && git push origin v1.2.3`.
+
+The workflow signs with the release key from the repository's Actions secrets (`ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
 
 ## Testing without touching the real service
 

@@ -2,6 +2,7 @@ name: Lint
 
 on:
   push:
+    branches: ['**'] # not tags: release.yml runs the tests for those
   pull_request:
 
 permissions:

@@ -16,8 +16,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** SVG paths on a 24×24 grid: the shape, and the detail inside it. */
-private class Glyph(val body: String, val detail: String = "", val turn: Float = 0f)
+/**
+ * SVG paths on a 24×24 grid: the shape, and the detail inside it. A detail that is a [hole] is cut out of a
+ * filled icon at its own size; any other detail is drawn across it as a line.
+ */
+private class Glyph(val body: String, val detail: String = "", val turn: Float = 0f, val hole: Boolean = false)
 
 private val HOUSE = Glyph(
     "M3 11L12 3.5L21 11H19V19Q19 21 17 21H7Q5 21 5 19V11Z",
@@ -44,10 +47,12 @@ private val PAW = Glyph(
 )
 
 private val GEAR = Glyph(
-    "M10.1 5L9.7 2.7L14.3 2.7L13.9 5L15.6 5.7L17 3.8L20.2 7L18.3 8.4L19 10.1L21.3 9.7L21.3 14.3" +
-        "L19 13.9L18.3 15.6L20.2 17L17 20.2L15.6 18.3L13.9 19L14.3 21.3L9.7 21.3L10.1 19L8.4 18.3" +
-        "L7 20.2L3.8 17L5.7 15.6L5 13.9L2.7 14.3L2.7 9.7L5 10.1L5.7 8.4L3.8 7L7 3.8L8.4 5.7Z",
+    "M10.2 2.6A9.6 9.6 0 0 1 13.8 2.6L14.2 5.2A7.2 7.2 0 0 1 16.8 6.7L19.2 5.7A9.6 9.6 0 0 1 21.1 8.9" +
+        "L19 10.5A7.2 7.2 0 0 1 19 13.5L21.1 15.1A9.6 9.6 0 0 1 19.2 18.3L16.8 17.3A7.2 7.2 0 0 1 14.2 18.8" +
+        "L13.8 21.4A9.6 9.6 0 0 1 10.2 21.4L9.8 18.8A7.2 7.2 0 0 1 7.2 17.3L4.8 18.3A9.6 9.6 0 0 1 2.9 15.1" +
+        "L5 13.5A7.2 7.2 0 0 1 5 10.5L2.9 8.9A9.6 9.6 0 0 1 4.8 5.7L7.2 6.7A7.2 7.2 0 0 1 9.8 5.2Z",
     "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z",
+    hole = true,
 )
 
 private fun glyph(tab: String) = when (tab) {
@@ -60,7 +65,7 @@ private fun glyph(tab: String) = when (tab) {
 
 /**
  * The picture above a tab's label, in the line style of the dark mode button. A [filled] one is solid,
- * with its detail cut out in [behind], the colour it sits on.
+ * with its detail in [behind], the colour it sits on.
  */
 @Composable
 fun TabIcon(tab: String, filled: Boolean, tint: Color, behind: Color) {
@@ -73,9 +78,7 @@ fun TabIcon(tab: String, filled: Boolean, tint: Color, behind: Color) {
             rotate(glyph.turn, pivot = Offset(12f, 12f)) {
                 if (filled) drawPath(body, tint, style = Fill)
                 drawPath(body, tint, style = line)
-                // The gear's hub is a hole, not a ring.
-                if (filled && glyph === GEAR) drawPath(detail, behind, style = Fill)
-                drawPath(detail, if (filled) behind else tint, style = line)
+                drawPath(detail, if (filled) behind else tint, style = if (filled && glyph.hole) Fill else line)
             }
         }
     }

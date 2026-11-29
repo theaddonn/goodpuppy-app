@@ -134,8 +134,7 @@ fun TabBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit, modifie
                     Modifier
                         .weight(1f)
                         .tap(role = Role.Tab) { onSelect(tab.id) }
-                        // One element per tab, also for VoiceOver.
-                        .semantics(mergeDescendants = true) { selected = active },
+                        .semantics { selected = active },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {

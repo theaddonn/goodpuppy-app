@@ -20,6 +20,7 @@ enum class Icon(internal val path: String) {
     CLOSE("M6 6L18 18M18 6L6 18"),
     PLUS_MINUS("M12 3.5V13.5M7 8.5H17M7 19.5H17"),
     SEARCH("M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0zM16.2 16.2L20.5 20.5"),
+    BACK("M19 12H5M11 5.5L4.5 12L11 18.5"),
     REFRESH("M19.5 12a7.5 7.5 0 1 1 -2.2 -5.3M19.8 3.5V8.2H15.1"),
 }
 

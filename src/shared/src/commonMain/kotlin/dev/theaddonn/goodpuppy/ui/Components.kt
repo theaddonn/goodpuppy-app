@@ -160,7 +160,12 @@ private fun TextStyle.centered(center: Boolean, modifier: Modifier): kotlin.Pair
     if (center) copy(textAlign = TextAlign.Center) to modifier.fillMaxWidth() else this to modifier
 
 @Composable
-fun H1(text: String, modifier: Modifier = Modifier, center: Boolean = false, size: Int = 30) {
+fun H1(
+    text: String,
+    modifier: Modifier = Modifier,
+    center: Boolean = false,
+    size: Int = if (LocalWideForm.current) 26 else 30,
+) {
     val (style, m) = font(size, 800, colors.tx, 1.15f).centered(center, modifier)
     Txt(text, style, m.semantics { heading() })
 }
@@ -208,10 +213,26 @@ fun Btn(
     } else {
         Modifier.background(lerp(c.dis, c.ac, on), shape)
     }
-    val style = font(if (sm) 15 else 17, 800, fg, 1f)
+    // A wide window's forms have the signed-in app's smaller buttons.
+    val wide = LocalWideForm.current
+    val style = font(
+        when {
+            sm -> 15
+            wide -> 16
+            else -> 17
+        },
+        800,
+        fg,
+        1f,
+    )
+    val height = when {
+        sm -> 44.dp
+        wide -> 48.dp
+        else -> 56.dp
+    }
     Row(
         modifier
-            .heightIn(min = if (sm) 44.dp else 56.dp)
+            .heightIn(min = height)
             .tap(enabled, onClick = onClick)
             .clip(shape)
             .then(skin)
@@ -694,7 +715,7 @@ fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -
             Modifier
                 .size(22.dp)
                 .background(lerp(c.box, c.ac, fill), shape)
-                .border(1.dp, lerp(Color(0xFF767676), c.ac, fill), shape),
+                .border(1.5.dp, lerp(c.ph, c.ac, fill), shape),
         ) {
             Canvas(Modifier.size(22.dp)) {
                 val drawn = ((tick - 0.3f) / 0.7f).coerceIn(0f, 1f)

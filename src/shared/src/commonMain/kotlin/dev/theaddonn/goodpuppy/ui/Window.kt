@@ -76,6 +76,17 @@ fun shortWindow(): Boolean {
     return short
 }
 
+/** Too low for the welcome's big paw and everything under it. */
+@Composable
+fun lowWindow(): Boolean {
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val low by remember(window, density) {
+        derivedStateOf { with(density) { window.containerSize.height.toDp() } < 760.dp }
+    }
+    return low
+}
+
 /**
  * Whether someone is getting about by keyboard, which is when the focus is worth showing: a click focuses
  * a button too, and must not leave a ring round it.

@@ -46,7 +46,7 @@ private fun Palette.night(bg: Long, tx: Long, sub: Long, card: Long, bd: Long, g
         up = c(
             0x7FD6A5,
         ),
-        dn = c(0xFF9A94), balbg = ac, baltx = Color.White, dis = c(bd), ph = c(ph), box = c(0x3B3B3B), dark = true,
+        dn = c(0xFF9A94), balbg = ac, baltx = Color.White, dis = c(bd), ph = c(ph), box = c(card), dark = true,
     )
 
 /** Swatch order of the settings screen. */

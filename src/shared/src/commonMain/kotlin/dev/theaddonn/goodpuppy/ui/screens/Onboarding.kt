@@ -57,6 +57,7 @@ import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.i18n.Strings
 import dev.theaddonn.goodpuppy.ui.Avatar
+import dev.theaddonn.goodpuppy.ui.BackButton
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
@@ -87,6 +88,7 @@ import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.amount
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
+import dev.theaddonn.goodpuppy.ui.lowWindow
 import dev.theaddonn.goodpuppy.ui.pageTransition
 import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.popIn
@@ -263,7 +265,7 @@ fun LangScreen(env: Env, next: Route?) {
                     { choice = phone.code },
                     Modifier.fillMaxWidth(),
                     size = 20,
-                    small = t["lang_phone"],
+                    small = t[if (env.graph.platform.desktop != null) "lang_system" else "lang_phone"],
                 )
             }
             Language.entries.filter { it != phone }.chunked(2).forEach { pair ->
@@ -304,7 +306,9 @@ fun WelcomeScreen(env: Env) {
             }
         },
     ) {
-        Hero(176.dp, 40.dp, paw = 96.dp) { Paw(96.dp) }
+        // In a low window the big paw would push the buttons out of sight.
+        val paw = if (lowWindow()) 60.dp else 96.dp
+        Hero(paw * 11 / 6, 40.dp, paw = paw) { Paw(paw) }
         H1(t["welcome_title"], Modifier.padding(top = 16.dp), center = true)
         P(t["welcome_sub"], center = true)
     }
@@ -321,6 +325,7 @@ fun ProfileScreen(env: Env) {
             }, Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank())
         },
     ) {
+        BackButton(t["back"], env.vm::back)
         Dots(if (draft.joining) 2 else 3, 1)
         H1(t["profile_title"])
         Field(t["your_name"]) {
@@ -419,6 +424,7 @@ fun AccountScreen(env: Env) {
     }
 
     Screen {
+        BackButton(t["back"], env.vm::back)
         Dots(if (env.vm.draft.joining) 2 else 3, 2)
         H1(t["account_title"])
         P(t["account_sub"])
@@ -429,7 +435,7 @@ fun AccountScreen(env: Env) {
                     {
                         email = it
                     },
-                    placeholder = "tu@correo.com",
+                    placeholder = t["email_ph"],
                     keyboard = KeyboardType.Email,
                     autoFocus = true,
                     imeAction = ImeAction.Next,
@@ -498,6 +504,7 @@ fun LoginScreen(env: Env) {
     }
 
     Screen {
+        BackButton(t["back"], env.vm::back)
         H1(t["login_title"])
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["email"]) {
@@ -513,7 +520,6 @@ fun LoginScreen(env: Env) {
             if (error.isNotEmpty()) Err(error)
             Btn(t["login_btn"], ::submit, Modifier.fillMaxWidth(), enabled = !busy)
         }
-        Link(t["back"], { env.vm.back() }, Modifier.fillMaxWidth())
     }
 }
 
@@ -601,9 +607,9 @@ fun JoinScreen(env: Env, initialCode: String) {
             Screen(
                 bottom = {
                     Btn(t["look_up"], ::lookUp, Modifier.fillMaxWidth(), enabled = !busy && code.trim().length >= 6)
-                    Link(t["back"], ::leave, Modifier.fillMaxWidth())
                 },
             ) {
+                BackButton(t["back"], ::leave)
                 H1(t["code_title"])
                 Field(t["code_ph"]) {
                     Input(
@@ -635,6 +641,7 @@ fun JoinScreen(env: Env, initialCode: String) {
                     Btn(t["dont_know"], ::leave, Modifier.fillMaxWidth(), ghost = true)
                 },
             ) {
+                BackButton(t["back"], ::leave)
                 Hero(96.dp, 24.dp) { Avatar(found.inviter.avatarKey, 96.dp) }
                 H1(t("join_title", "name" to found.inviter.name), center = true)
                 GpCard(stretch = true, gap = 0.dp) {

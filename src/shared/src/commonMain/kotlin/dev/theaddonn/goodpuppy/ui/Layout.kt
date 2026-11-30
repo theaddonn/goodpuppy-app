@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -79,6 +80,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/** Inside a [Screen] of a wide window, where [H1] and [Btn] come down to the size of the signed-in app's. */
+val LocalWideForm = staticCompositionLocalOf { false }
+
 @Composable
 internal fun statusTop() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -88,7 +92,8 @@ fun navBottom() = WindowInsets.navigationBars.asPaddingValues().calculateBottomP
 /**
  * `.screen`: a scrolling, centred column at most 480 wide. Anything in [bottom] is what follows the
  * website's `.grow` spacer, pushed to the end of the viewport. With [onRefresh], pulling the page down
- * from its top reloads it. In a wide window a form or a welcome is one framed column in the middle.
+ * from its top reloads it. In a wide window a form or a welcome is one column a set way down from the top,
+ * with [bottom] right under it, and its heading and buttons at the size of the signed-in app's.
  */
 @Composable
 fun Screen(
@@ -101,26 +106,20 @@ fun Screen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Stretched from the top of a big window to its bottom, a phone's screen would fall apart. A splash
-    // or an error has too little in it to need a frame. Both shapes are one tree: turning a phone must
-    // not take the keyboard from someone who is typing.
-    val framed = !tabs && !(centered && bottom == null) && windowClass().wide
+    // or an error has too little in it to need a column of its own. Both shapes are one tree: turning a
+    // phone must not take the keyboard from someone who is typing.
+    val wideForm = !tabs && !(centered && bottom == null) && windowClass().wide
     val pull = onRefresh?.let { rememberPullState(it) }
     val pulling = if (pull != null) Modifier.nestedScroll(pull) else Modifier
     BoxWithConstraints(Modifier.fillMaxSize().then(pulling), contentAlignment = Alignment.TopCenter) {
         val viewport = maxHeight
-        val top = 24.dp + statusTop()
+        // A column of a wide window starts as far down on each page, so that going from one to the next
+        // moves it sideways only.
+        val top = statusTop() + if (wideForm) (viewport * 0.1f).coerceIn(24.dp, 96.dp) else 24.dp
         val end = when {
             tabs -> 100.dp
-            framed -> 24.dp
             else -> 32.dp
         } + navBottom()
-        val frame = if (framed) {
-            Modifier
-                .border(1.dp, colors.bd, RoundedCornerShape(32.dp))
-                .padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 24.dp)
-        } else {
-            Modifier.padding(bottom = if (bottom != null) 16.dp else 0.dp)
-        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -128,34 +127,37 @@ fun Screen(
                 .heightIn(min = viewport)
                 .padding(start = 24.dp, end = 24.dp, top = top, bottom = end),
             verticalArrangement = when {
-                framed -> Arrangement.Center
+                wideForm -> Arrangement.Top
                 bottom != null -> Arrangement.SpaceBetween
                 centered -> Arrangement.Center
                 else -> Arrangement.Top
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = if (framed) 496.dp else 432.dp).fillMaxWidth().then(frame)) {
-                // Brings its own space below, so that it can open and close.
-                banner()
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-                if (framed && bottom != null) {
+            CompositionLocalProvider(LocalWideForm provides wideForm) {
+                val gap = if (bottom != null && !wideForm) 16.dp else 0.dp
+                Column(Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(bottom = gap)) {
+                    // Brings its own space below, so that it can open and close.
+                    banner()
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+                    if (wideForm && bottom != null) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 32.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            content = bottom,
+                        )
+                    }
+                }
+                if (!wideForm && bottom != null) {
                     Column(
-                        Modifier.fillMaxWidth().padding(top = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         content = bottom,
                     )
                 }
             }
-            if (!framed && bottom != null) {
-                Column(
-                    Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    content = bottom,
-                )
-            }
         }
-        val clear = if (framed) Modifier else Modifier.padding(top = statusTop(), bottom = end)
+        val clear = if (wideForm) Modifier else Modifier.padding(top = statusTop(), bottom = end)
         Scrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().then(clear))
         if (pull != null) PullIndicator(pull, top = statusTop())
     }

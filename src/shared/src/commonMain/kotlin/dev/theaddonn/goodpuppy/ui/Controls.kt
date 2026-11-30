@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -141,6 +142,13 @@ fun IconButton(
             )
         }
     }
+}
+
+/** Back to the page before, first thing on a page that has no header to hold it. */
+@Composable
+fun BackButton(description: String, onClick: () -> Unit) {
+    // The arrow, not the round button around it, lines up with the page's left edge.
+    IconButton(Icon.BACK, description, onClick, Modifier.offset(x = (-10).dp))
 }
 
 /** How many things wait for an answer somewhere. */

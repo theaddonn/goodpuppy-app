@@ -80,7 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Inside a [Screen] of a wide window, where [H1] and [Btn] come down to the size of the signed-in app's. */
+/** Inside a [Screen] of a wide window: a form in one column a set way down, with an [H1] a little smaller. */
 val LocalWideForm = staticCompositionLocalOf { false }
 
 @Composable
@@ -93,7 +93,7 @@ fun navBottom() = WindowInsets.navigationBars.asPaddingValues().calculateBottomP
  * `.screen`: a scrolling, centred column at most 480 wide. Anything in [bottom] is what follows the
  * website's `.grow` spacer, pushed to the end of the viewport. With [onRefresh], pulling the page down
  * from its top reloads it. In a wide window a form or a welcome is one column a set way down from the top,
- * with [bottom] right under it, and its heading and buttons at the size of the signed-in app's.
+ * with [bottom] right under it.
  */
 @Composable
 fun Screen(
@@ -116,10 +116,7 @@ fun Screen(
         // A column of a wide window starts as far down on each page, so that going from one to the next
         // moves it sideways only.
         val top = statusTop() + if (wideForm) (viewport * 0.1f).coerceIn(24.dp, 96.dp) else 24.dp
-        val end = when {
-            tabs -> 100.dp
-            else -> 32.dp
-        } + navBottom()
+        val end = (if (tabs) 100.dp else 32.dp) + navBottom()
         Column(
             Modifier
                 .fillMaxWidth()
@@ -142,7 +139,7 @@ fun Screen(
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
                     if (wideForm && bottom != null) {
                         Column(
-                            Modifier.fillMaxWidth().padding(top = 32.dp),
+                            Modifier.fillMaxWidth().padding(top = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             content = bottom,
                         )

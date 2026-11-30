@@ -26,7 +26,7 @@ internal val NL = mapOf(
     "email" to "E-mail",
     "password" to "Wachtwoord",
     "password_ph" to "Minstens 8 tekens",
-    "email_ph" to "jij@voorbeeld.nl",
+    "email_ph" to "jij@example.com",
     "adult_required" to "Je moet bevestigen dat je 18 of ouder bent.",
     "create_continue" to "Aanmaken en doorgaan",
     "login_title" to "Inloggen",

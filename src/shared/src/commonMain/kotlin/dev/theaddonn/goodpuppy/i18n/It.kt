@@ -26,7 +26,7 @@ internal val IT = mapOf(
     "email" to "E-mail",
     "password" to "Password",
     "password_ph" to "Almeno 8 caratteri",
-    "email_ph" to "tu@esempio.it",
+    "email_ph" to "tu@example.com",
     "adult_required" to "Devi confermare di avere almeno 18 anni.",
     "create_continue" to "Crea e continua",
     "login_title" to "Accedi",

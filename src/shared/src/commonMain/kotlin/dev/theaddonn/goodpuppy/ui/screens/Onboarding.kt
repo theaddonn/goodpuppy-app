@@ -56,15 +56,14 @@ import dev.theaddonn.goodpuppy.data.ROLE_OWNER
 import dev.theaddonn.goodpuppy.data.ROLE_PUPPY
 import dev.theaddonn.goodpuppy.i18n.Language
 import dev.theaddonn.goodpuppy.i18n.Strings
+import dev.theaddonn.goodpuppy.ui.AppBackHandler
 import dev.theaddonn.goodpuppy.ui.Avatar
-import dev.theaddonn.goodpuppy.ui.BackButton
 import dev.theaddonn.goodpuppy.ui.Btn
 import dev.theaddonn.goodpuppy.ui.Check
 import dev.theaddonn.goodpuppy.ui.CheckLabel
 import dev.theaddonn.goodpuppy.ui.Chip
 import dev.theaddonn.goodpuppy.ui.Choice
 import dev.theaddonn.goodpuppy.ui.Direction
-import dev.theaddonn.goodpuppy.ui.Dots
 import dev.theaddonn.goodpuppy.ui.Env
 import dev.theaddonn.goodpuppy.ui.Err
 import dev.theaddonn.goodpuppy.ui.Field
@@ -76,6 +75,8 @@ import dev.theaddonn.goodpuppy.ui.Li
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.LocalLaunch
 import dev.theaddonn.goodpuppy.ui.LocalMotion
+import dev.theaddonn.goodpuppy.ui.LocalOnPage
+import dev.theaddonn.goodpuppy.ui.LocalWideForm
 import dev.theaddonn.goodpuppy.ui.Onboarding
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PAW_INK
@@ -84,6 +85,7 @@ import dev.theaddonn.goodpuppy.ui.Paw
 import dev.theaddonn.goodpuppy.ui.PressFeedback
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
+import dev.theaddonn.goodpuppy.ui.StepBar
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.amount
 import dev.theaddonn.goodpuppy.ui.colors
@@ -93,7 +95,6 @@ import dev.theaddonn.goodpuppy.ui.pageTransition
 import dev.theaddonn.goodpuppy.ui.pawLanding
 import dev.theaddonn.goodpuppy.ui.popIn
 import dev.theaddonn.goodpuppy.ui.tap
-import dev.theaddonn.goodpuppy.ui.windowClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -113,8 +114,8 @@ private fun Hero(size: Dp, top: Dp, paw: Dp? = null, content: @Composable () -> 
     val launch = LocalLaunch.current
     val greeted = remember { launch != null }
     val pop = if (greeted) Modifier else Modifier.popIn(0.6f, bounce = true)
-    // The frame of a wide window already keeps it off the top.
-    val above = if (windowClass().wide) 0.dp else top
+    // A wide window's column already starts a way down from the top.
+    val above = if (LocalWideForm.current) 0.dp else top
     Box(Modifier.fillMaxWidth().padding(top = above), contentAlignment = Alignment.Center) {
         Box(
             landing.then(pop).size(size).clip(CircleShape).background(colors.pk),
@@ -133,6 +134,14 @@ private fun RoleRow(t: Strings, role: String, onChange: (String) -> Unit) {
         }
     }
 }
+
+/**
+ * A wide window's form has as much room above its button as the pages whose buttons come after it, given
+ * the [spacing] it already has there.
+ */
+@Composable
+private fun actionGap(spacing: Dp) =
+    Modifier.padding(top = if (LocalWideForm.current) (24.dp - spacing).coerceAtLeast(0.dp) else 0.dp)
 
 /** How long a start waits for the server before showing the copy instead. */
 private val PATIENCE = 4.seconds
@@ -246,6 +255,8 @@ fun LangScreen(env: Env, next: Route?) {
         mutableStateOf(if (env.settings.langChosen) env.settings.lang else (phone ?: Language.ENGLISH).code)
     }
     val t = Strings(choice)
+    // In a low window the list would push Continue out of sight.
+    val low = lowWindow()
     Screen(
         bottom = {
             Btn(t["continue"], {
@@ -255,7 +266,9 @@ fun LangScreen(env: Env, next: Route?) {
             P(t["lang_later"], center = true, small = true)
         },
     ) {
-        Hero(96.dp, 28.dp, paw = 56.dp) { Paw(56.dp) }
+        val hero = if (low) 62.dp else 96.dp
+        val paw = hero * 7 / 12
+        Hero(hero, 28.dp, paw = paw) { Paw(paw) }
         H1(t["lang_title"], center = true)
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (phone != null) {
@@ -265,6 +278,7 @@ fun LangScreen(env: Env, next: Route?) {
                     { choice = phone.code },
                     Modifier.fillMaxWidth(),
                     size = 20,
+                    padding = if (low) 11.dp else 14.dp,
                     small = t[if (env.graph.platform.desktop != null) "lang_system" else "lang_phone"],
                 )
             }
@@ -276,7 +290,8 @@ fun LangScreen(env: Env, next: Route?) {
                             choice == language.code,
                             { choice = language.code },
                             Modifier.weight(1f),
-                            padding = 12.dp,
+                            // Still 48 high, big enough for a finger.
+                            padding = if (low) 11.dp else 12.dp,
                         )
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -307,8 +322,9 @@ fun WelcomeScreen(env: Env) {
         },
     ) {
         // In a low window the big paw would push the buttons out of sight.
-        val paw = if (lowWindow()) 60.dp else 96.dp
-        Hero(paw * 11 / 6, 40.dp, paw = paw) { Paw(paw) }
+        val hero = if (lowWindow()) 110.dp else 176.dp
+        val paw = hero * 6 / 11
+        Hero(hero, 40.dp, paw = paw) { Paw(paw) }
         H1(t["welcome_title"], Modifier.padding(top = 16.dp), center = true)
         P(t["welcome_sub"], center = true)
     }
@@ -325,8 +341,7 @@ fun ProfileScreen(env: Env) {
             }, Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank())
         },
     ) {
-        BackButton(t["back"], env.vm::back)
-        Dots(if (draft.joining) 2 else 3, 1)
+        StepBar(t["back"], env.vm::back, if (draft.joining) 2 else 3, 1)
         H1(t["profile_title"])
         Field(t["your_name"]) {
             Input(
@@ -424,8 +439,7 @@ fun AccountScreen(env: Env) {
     }
 
     Screen {
-        BackButton(t["back"], env.vm::back)
-        Dots(if (env.vm.draft.joining) 2 else 3, 2)
+        StepBar(t["back"], env.vm::back, if (env.vm.draft.joining) 2 else 3, 2)
         H1(t["account_title"])
         P(t["account_sub"])
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -477,7 +491,7 @@ fun AccountScreen(env: Env) {
                 )
             }
             if (error.isNotEmpty()) Err(error)
-            Btn(t["create_continue"], ::submit, Modifier.fillMaxWidth(), enabled = !busy)
+            Btn(t["create_continue"], ::submit, Modifier.fillMaxWidth().then(actionGap(12.dp)), enabled = !busy)
         }
     }
 }
@@ -504,7 +518,7 @@ fun LoginScreen(env: Env) {
     }
 
     Screen {
-        BackButton(t["back"], env.vm::back)
+        StepBar(t["back"], env.vm::back)
         H1(t["login_title"])
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(t["email"]) {
@@ -518,7 +532,7 @@ fun LoginScreen(env: Env) {
                 }, password = true, imeAction = ImeAction.Done, onImeAction = ::submit, label = t["password"])
             }
             if (error.isNotEmpty()) Err(error)
-            Btn(t["login_btn"], ::submit, Modifier.fillMaxWidth(), enabled = !busy)
+            Btn(t["login_btn"], ::submit, Modifier.fillMaxWidth().then(actionGap(12.dp)), enabled = !busy)
         }
     }
 }
@@ -569,6 +583,14 @@ fun JoinScreen(env: Env, initialCode: String) {
 
     fun leave() = vm.reset(if (signedIn) Route.Splash else Route.Welcome)
 
+    fun backToCode() {
+        invite = null
+        error = ""
+    }
+
+    // Back from an invitation is back to its code, by key or gesture too.
+    AppBackHandler(enabled = invite != null && LocalOnPage.current, onBack = ::backToCode)
+
     fun accept() {
         val found = invite ?: return
         if (!signedIn) {
@@ -609,7 +631,7 @@ fun JoinScreen(env: Env, initialCode: String) {
                     Btn(t["look_up"], ::lookUp, Modifier.fillMaxWidth(), enabled = !busy && code.trim().length >= 6)
                 },
             ) {
-                BackButton(t["back"], ::leave)
+                StepBar(t["back"], { if (vm.pageBehind) vm.back() else leave() })
                 H1(t["code_title"])
                 Field(t["code_ph"]) {
                     Input(
@@ -620,6 +642,7 @@ fun JoinScreen(env: Env, initialCode: String) {
                         imeAction = ImeAction.Done,
                         onImeAction = { if (code.trim().length >= 6) lookUp() },
                         label = t["code_ph"],
+                        autoFocus = true,
                     )
                 }
                 if (error.isNotEmpty()) Err(error)
@@ -641,8 +664,9 @@ fun JoinScreen(env: Env, initialCode: String) {
                     Btn(t["dont_know"], ::leave, Modifier.fillMaxWidth(), ghost = true)
                 },
             ) {
-                BackButton(t["back"], ::leave)
-                Hero(96.dp, 24.dp) { Avatar(found.inviter.avatarKey, 96.dp) }
+                StepBar(t["back"], ::backToCode)
+                // The way back already keeps it off the top.
+                Hero(96.dp, 0.dp) { Avatar(found.inviter.avatarKey, 96.dp) }
                 H1(t("join_title", "name" to found.inviter.name), center = true)
                 GpCard(stretch = true, gap = 0.dp) {
                     listOf(
@@ -687,14 +711,15 @@ fun PairScreen(env: Env) {
         }
         Btn(t["create_invite"], {
             run(Route.Invite(fresh = true), "pairs/create", buildJsonObject { put("role", role) })
-        }, Modifier.fillMaxWidth(), enabled = !busy)
-        Field(t["code_ph"], Modifier.padding(top = 16.dp)) {
+        }, Modifier.fillMaxWidth().then(actionGap(16.dp)), enabled = !busy)
+        // Two ways in, kept apart.
+        Field(t["code_ph"], Modifier.padding(top = if (LocalWideForm.current) 24.dp else 16.dp)) {
             Input(code, {
                 code = it.uppercase()
             }, maxLength = 12, capitalization = KeyboardCapitalization.Characters, label = t["code_ph"])
         }
         Btn(t["join_code"], {
             run(Route.Main(), "pairs/join", buildJsonObject { put("code", cleanCode(code)) })
-        }, Modifier.fillMaxWidth(), ghost = true, enabled = !busy && code.trim().length >= 6)
+        }, Modifier.fillMaxWidth().then(actionGap(16.dp)), ghost = true, enabled = !busy && code.trim().length >= 6)
     }
 }

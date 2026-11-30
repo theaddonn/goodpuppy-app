@@ -39,14 +39,17 @@ import dev.theaddonn.goodpuppy.ui.GpCard
 import dev.theaddonn.goodpuppy.ui.H1
 import dev.theaddonn.goodpuppy.ui.Link
 import dev.theaddonn.goodpuppy.ui.LocalMotion
+import dev.theaddonn.goodpuppy.ui.LocalWideForm
 import dev.theaddonn.goodpuppy.ui.P
 import dev.theaddonn.goodpuppy.ui.PageEffect
 import dev.theaddonn.goodpuppy.ui.Route
 import dev.theaddonn.goodpuppy.ui.Screen
+import dev.theaddonn.goodpuppy.ui.StepBar
 import dev.theaddonn.goodpuppy.ui.Txt
 import dev.theaddonn.goodpuppy.ui.colors
 import dev.theaddonn.goodpuppy.ui.font
 import dev.theaddonn.goodpuppy.ui.pageTransition
+import dev.theaddonn.goodpuppy.ui.windowLowerThan
 import qrcode.raw.ErrorCorrectionLevel
 import qrcode.raw.QRCodeProcessor
 import kotlin.math.ceil
@@ -65,8 +68,11 @@ fun qrModules(content: String): List<List<Boolean>> =
 @Composable
 private fun QrCode(content: String) {
     val modules = remember(content) { qrModules(content) }
+    // Smaller where the buttons under it would otherwise drop out of sight, a wide window's or a phone's.
+    // It still scans.
+    val side = if (windowLowerThan(860.dp)) 136.dp else 176.dp
     Box(Modifier.background(Color.White, RoundedCornerShape(16.dp)).padding(10.dp)) {
-        Canvas(Modifier.size(176.dp)) {
+        Canvas(Modifier.size(side)) {
             val quiet = 2
             val cell = size.width / (modules.size + quiet * 2)
             modules.forEachIndexed { y, row ->
@@ -166,7 +172,10 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
                     Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
                 },
             ) {
-                H1(t["wait_title"], Modifier.padding(top = 24.dp))
+                // Level with the invitation's heading, which this page swaps places with: on a phone that is
+                // below its step dots. A wide window centres it like all under it.
+                val wide = LocalWideForm.current
+                H1(t["wait_title"], Modifier.padding(top = if (wide) 0.dp else 24.dp), center = wide)
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -194,7 +203,6 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
                         }, Modifier.fillMaxWidth(), ghost = true)
                         if (add) {
                             Link(t["regenerate"], ::regenerate, Modifier.fillMaxWidth())
-                            Link(t["back"], { vm.back() }, Modifier.fillMaxWidth())
                         } else {
                             Link(t["i_shared"], { waiting = true }, Modifier.fillMaxWidth())
                         }
@@ -204,17 +212,40 @@ fun InviteScreen(env: Env, add: Boolean, fresh: Boolean) {
                     if (!add) Link(t["use_other"], ::useOther, Modifier.fillMaxWidth())
                 },
             ) {
-                Dots(3, 3)
-                H1(t["invite_title"])
+                val wide = LocalWideForm.current
+                if (add) {
+                    // Not a step of signing up: only the way back.
+                    StepBar(t["back"], vm::back)
+                    H1(t["invite_title"])
+                } else if (wide) {
+                    // The last step has no way back, so its progress shares the heading's line.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        H1(t["invite_title"], Modifier.weight(1f))
+                        Dots(3, 3)
+                    }
+                } else {
+                    // A phone has no room beside the heading.
+                    Dots(3, 3)
+                    H1(t["invite_title"])
+                }
+                // An expired code no longer leads anywhere.
+                val live = raw.isNotEmpty() && hours > 0
                 GpCard {
-                    if (raw.isNotEmpty()) QrCode(link)
-                    CodeText(code)
+                    if (live) {
+                        QrCode(link)
+                        CodeText(code)
+                    }
                     SmallText(expiry)
-                    SelectionContainer {
-                        Txt(link, font(12, 400, colors.sub).copy(textAlign = TextAlign.Center))
+                    if (live) {
+                        SelectionContainer {
+                            Txt(link, font(12, 400, colors.sub).copy(textAlign = TextAlign.Center))
+                        }
                     }
                 }
-                P(t["invite_help"])
+                if (live) P(t["invite_help"])
             }
         }
     }

@@ -13,6 +13,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -144,11 +146,24 @@ fun IconButton(
     }
 }
 
-/** Back to the page before, first thing on a page that has no header to hold it. */
 @Composable
-fun BackButton(description: String, onClick: () -> Unit) {
-    // The arrow, not the round button around it, lines up with the page's left edge.
-    IconButton(Icon.BACK, description, onClick, Modifier.offset(x = (-10).dp))
+private fun BackButton(description: String, onClick: () -> Unit) {
+    // Big enough for a finger. The arrow's tip, not the round button around it, lines up with the page's
+    // left edge; moved as a whole, so that its tooltip comes along.
+    Box(Modifier.offset(x = (-17).dp)) { IconButton(Icon.BACK, description, onClick, size = 48.dp) }
+}
+
+/**
+ * The top of a page that has a way back but no header to hold it: the arrow, named [back], and how far along
+ * sign-up is, on one line so that every step's heading starts as far down.
+ */
+@Composable
+fun StepBar(back: String, onBack: () -> Unit, steps: Int = 0, step: Int = 0) {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        BackButton(back, onBack)
+        Spacer(Modifier.weight(1f))
+        if (steps > 0) Dots(steps, step)
+    }
 }
 
 /** How many things wait for an answer somewhere. */

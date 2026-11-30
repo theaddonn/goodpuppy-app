@@ -67,22 +67,19 @@ fun pageRoom(most: Dp): Dp {
 
 /** A phone on its side: wide enough for columns, but with no height to spare. */
 @Composable
-fun shortWindow(): Boolean {
-    val window = LocalWindowInfo.current
-    val density = LocalDensity.current
-    val short by remember(window, density) {
-        derivedStateOf { with(density) { window.containerSize.height.toDp() } < 500.dp }
-    }
-    return short
-}
+fun shortWindow(): Boolean = windowLowerThan(500.dp)
 
-/** Too low for the welcome's big paw and everything under it. */
+/** Too low for the big paws of the first pages and everything under them, a wide window's or a small phone's. */
 @Composable
-fun lowWindow(): Boolean {
+fun lowWindow(): Boolean = windowLowerThan(760.dp)
+
+/** Whether the window is less than [height] high. Changes only when it crosses it. */
+@Composable
+fun windowLowerThan(height: Dp): Boolean {
     val window = LocalWindowInfo.current
     val density = LocalDensity.current
-    val low by remember(window, density) {
-        derivedStateOf { with(density) { window.containerSize.height.toDp() } < 760.dp }
+    val low by remember(window, density, height) {
+        derivedStateOf { with(density) { window.containerSize.height.toDp() } < height }
     }
     return low
 }

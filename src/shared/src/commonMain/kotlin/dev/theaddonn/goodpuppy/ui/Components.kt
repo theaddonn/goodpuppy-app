@@ -159,6 +159,7 @@ fun Txt(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier) 
 private fun TextStyle.centered(center: Boolean, modifier: Modifier): kotlin.Pair<TextStyle, Modifier> =
     if (center) copy(textAlign = TextAlign.Center) to modifier.fillMaxWidth() else this to modifier
 
+/** In a wide window's form it is a little smaller than on a phone, nearer the page titles of the signed-in app. */
 @Composable
 fun H1(
     text: String,
@@ -213,26 +214,10 @@ fun Btn(
     } else {
         Modifier.background(lerp(c.dis, c.ac, on), shape)
     }
-    // A wide window's forms have the signed-in app's smaller buttons.
-    val wide = LocalWideForm.current
-    val style = font(
-        when {
-            sm -> 15
-            wide -> 16
-            else -> 17
-        },
-        800,
-        fg,
-        1f,
-    )
-    val height = when {
-        sm -> 44.dp
-        wide -> 48.dp
-        else -> 56.dp
-    }
+    val style = font(if (sm) 15 else 17, 800, fg, 1f)
     Row(
         modifier
-            .heightIn(min = height)
+            .heightIn(min = if (sm) 44.dp else 56.dp)
             .tap(enabled, onClick = onClick)
             .clip(shape)
             .then(skin)
@@ -511,6 +496,8 @@ fun Choice(
             .background(lerp(c.card, c.chip, chosen), shape)
             .border(2.dp, lerp(c.bd, c.ac, chosen), shape)
             .clip(shape)
+            // Big enough for a finger however little padding it is given.
+            .heightIn(min = 48.dp)
             .padding(padding + 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -714,7 +701,7 @@ fun Check(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable () -
         Box(
             Modifier
                 .size(22.dp)
-                .background(lerp(c.box, c.ac, fill), shape)
+                .background(lerp(c.card, c.ac, fill), shape)
                 .border(1.5.dp, lerp(c.ph, c.ac, fill), shape),
         ) {
             Canvas(Modifier.size(22.dp)) {

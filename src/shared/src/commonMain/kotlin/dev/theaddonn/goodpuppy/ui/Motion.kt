@@ -147,7 +147,6 @@ fun fading(target: Palette): Palette {
         baltx = color(ink) { baltx },
         dis = color { dis },
         ph = color(ink) { ph },
-        box = color { box },
         dark = target.dark,
     )
 }
